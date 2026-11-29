@@ -29,6 +29,7 @@ userForm = function (id) {
     ${id ? `<label class="chk"><input type="checkbox" id="ua" ${u.active ? 'checked' : ''}> Active (can sign in)</label>` : ''}
 
     <div class="full acc-h"><i data-lucide="users-round"></i><b>Team</b><span>Fills in the modules and features below. Change any tick after.</span></div>
+    <label class="chk full"><input type="checkbox" id="usimple" ${u.simple ? 'checked' : ''}> Simple owner view: opens to four big numbers (orders, payments received, pending, dispatched)</label>
     <label class="full">Team template<select id="ur" onchange="tplPick(this.value)">${Object.keys(S.roles).map(r => `<option ${r === u.role ? 'selected' : ''}>${esc(r)}</option>`).join('')}</select></label>
 
     <div class="full acc-h"><i data-lucide="layout-grid"></i><b>Modules</b><span>What this login can open</span></div>
@@ -61,7 +62,7 @@ saveUser = async function (id) {
   const role = val('ur'), sa = role === 'Super Admin', ticked = cls => [...document.querySelectorAll(`#modal .${cls}:checked`)].map(c => c.value);
   const mods = ticked('umod'), feats = ticked('ufeat');
   const tplMods = (S.roles[role] || []).filter(p => allMods().includes(p));
-  const b = { name: val('un').trim(), username: val('uu').trim(), role, email: val('ue'), phone: val('uph'), salary: +val('us'), intern: val('ui'), divs: ticked('udiv'), allco: val('uallco'),
+  const b = { name: val('un').trim(), username: val('uu').trim(), role, email: val('ue'), phone: val('uph'), salary: +val('us'), intern: val('ui'), divs: ticked('udiv'), allco: val('uallco'), simple: val('usimple'),
     // Store the login's own lists only when they differ from its template, so template changes still reach it.
     mods: sa || sameSet(mods, tplMods) ? null : ['dashboard', ...mods],
     feats: sa || sameSet(feats, tplFeats(role)) ? null : feats };

@@ -49,7 +49,9 @@ function seed() {
       { id: 'U12', name: 'Spc Team', role: 'Company Login', salary: 0, divs: ['SPC'] },
       { id: 'U13', name: 'Flexipack Team', role: 'Company Login', salary: 0, divs: ['PACK'], feats: ['approveWO', 'approvePO'] },
       { id: 'U14', name: 'Bhavin Inc Team', role: 'Company Login', salary: 0, divs: ['BINC'], feats: ['approveWO', 'approvePO'] },
-      { id: 'U15', name: 'ICI Team', role: 'Company Login', salary: 0, divs: ['ICI'] }
+      { id: 'U15', name: 'ICI Team', role: 'Company Login', salary: 0, divs: ['ICI'] },
+      { id: 'U16', name: 'Daddy', role: 'Super Admin', salary: 0, allco: true, simple: true },
+      { id: 'U17', name: 'Kaka', role: 'Super Admin', salary: 0, allco: true, simple: true }
     ],
     products: [
       { id: 'P1', div: 'CHEM', name: 'Crude Oil Demulsifier', code: 'IMP-DM-210', alias: 'Surfactant Blend SB-210', unit: 'kg', price: 185, usd: 2.4, moq: 500, density: 0.96, haz: true, make: true },
@@ -289,7 +291,7 @@ async function startData(demo) {
     SHARED.forEach(k => S[k] = d[k] ?? (OBJ_KEYS.includes(k) ? {} : []));
     S.workorders = [];
     S.orders.forEach(o => buildPayments(o));
-    S.payments.filter(p => p.order === 'SO-2401')[0].status = 'Received';
+    Object.assign(S.payments.filter(p => p.order === 'SO-2401')[0], { status: 'Received', paidOn: addDays(today(), -5) });
     const wo = makeWO(S.orders[0]);
     wo.approved = true; wo.approvedBy = 'Nirav'; wo.stage = 2; wo.transport = 'Client 3rd party forwarder'; wo.labelling = 'White label';
     wo.formula = 'F-DM-210-07';
@@ -628,7 +630,7 @@ PAGES.payments = () => {
   <td>${p.reminders}</td><td><button class="btn sm" onclick="remind('${p.id}')">Remind</button></td></tr>`).join('')}</table></div></div>`;
 };
 function setPay(id, s) {
-  const p = S.payments.find(x => x.id === id); p.status = s;
+  const p = S.payments.find(x => x.id === id); p.status = s; p.paidOn = s === 'Received' ? today() : undefined;
   if (s === 'Received') { const o = S.orders.find(x => x.id === p.order); if (o && o.status === 'Awaiting payment') o.status = 'Payment received'; notifyRole('Production Head', `Payment received for ${p.order}. Work order can be approved.`); }
   logA(`Payment ${p.label} of ${p.order} → ${s}`); toast('Payment updated'); rerender();
 }
