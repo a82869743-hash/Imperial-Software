@@ -498,7 +498,7 @@ PAGES.leads = () => {
   const leads = S.leads.filter(inMkt);
   return `<div class="toolbar">
     <button class="btn p" onclick="leadForm()">+ Add lead</button>
-    <button class="btn" onclick="fetchLeads()">⤓ Auto-fetch (IndiaMART / TradeIndia)</button>
+    <button class="btn" onclick="fetchLeads()" title="Leads from IndiaMART and TradeIndia also come in by themselves every 10 minutes"><i data-lucide="download"></i> Fetch IndiaMART / TradeIndia leads</button>
     <div class="sp"></div><input placeholder="Search…" oninput="filterRows(this,'leadT')">
   </div>
   <div class="tw"><table class="tbl" id="leadT"><tr><th>ID</th><th>Company</th><th>Contact</th><th>Country</th><th>Source</th><th>Need</th><th>Owner</th><th>Status</th><th></th></tr>
@@ -522,11 +522,14 @@ function saveLead() {
   S.leads.unshift({ id: nextNo('L'), div: val('ld'), company: val('lc'), person: val('lp'), phone: val('lph'), email: val('le'), country: val('lco'), source: val('ls'), need: val('ln'), status: 'New', owner: val('lo'), date: today() });
   closeModal(); toast('Lead added'); rerender();
 }
-function fetchLeads() {
-  const pool = [['Al Noor Chemicals', 'Saudi Arabia', 'IndiaMART', 'Scale inhibitor 2 MT'], ['Balaji Agro Inputs', 'India', 'TradeIndia', 'Magnesium thiosulphate 5 KL'], ['Kenya Petro Ltd', 'Kenya', 'IndiaMART', 'Corrosion inhibitor'], ['Sunrise Foods', 'India', 'TradeIndia', 'Flexible pouches 50k']];
-  pool.forEach(([c, co, s, n], i) => S.leads.unshift({ id: nextNo('L'), div: n.includes('pouch') ? 'PACK' : n.includes('thiosulphate') ? 'AGRO' : 'CHEM', company: c, person: '—', phone: '+91 9' + Math.floor(100000000 + Math.random() * 899999999), email: 'info@' + c.split(' ')[0].toLowerCase() + '.com', country: co, source: s, need: n, status: 'New', owner: i % 2 ? 'U4' : 'U5', date: today() }));
-  logA('Fetched 4 leads from portals'); toast('4 new leads fetched (simulated)'); rerender();
+async function fetchLeads() {
+  try {
+    const r = await api('/api/leads/fetch', {});
+    const msg = r.results.map(x => x.error ? `${x.src}: ${x.error}` : x.skipped ? `${x.src}: ${x.skipped}` : `${x.src}: ${x.added} new`).join(' · ');
+    await poll(); rerender(); toast(msg || 'No new leads');
+  } catch (e) { toast(e.message); }
 }
+
 function callMe() {
   S.leads.unshift({ id: nextNo('L'), div: 'CHEM', company: 'Visitor via mail button', person: 'Ravi Kumar', phone: '+91 98989 12345', email: 'ravi@example.com', country: 'India', source: 'Call-me button', need: 'Requested a call back', status: 'New', owner: 'U4', date: today() });
   notifyRole('Sales Executive', 'New call-back request from Ravi Kumar'); toast('Call-back request captured'); rerender();

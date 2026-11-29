@@ -500,6 +500,8 @@ const MSG = require('./messaging')(MSG_CTX);
 onDataChange = MSG.onDataChange;
 require('./mail')(MSG_CTX);
 require('./tally')(MSG_CTX);
+MSG_CTX.reserve = reserve;
+require('./leadsync')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 // Clean shutdown so the database is closed properly on restarts and deploys.

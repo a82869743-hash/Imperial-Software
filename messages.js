@@ -1,6 +1,7 @@
 /* Alert and WhatsApp texts in English, Hindi and Gujarati. {name} is filled in from the event. */
 const M = {
   en: {
+    leads_new: '{n} new leads from {src}. Open Leads to assign and call.',
     order_new: 'New order {id} from {client}: {qty} {unit} {product}, value {value}.',
     payment_received: 'Payment received: {amount} from {client} for {order}.',
     wo_new: 'Work order {id} for {client} is waiting for your approval.',
@@ -29,6 +30,7 @@ const M = {
     client_einvoice: 'Dear {client}, please find e-invoice {no} dated {date} for {amount}. IRN {irn}. Thank you, {company}'
   },
   hi: {
+    leads_new: '{src} से {n} नई लीड। बाँटने और कॉल करने के लिए लीड्स खोलें।',
     order_new: 'नया ऑर्डर {id}, {client} से: {qty} {unit} {product}, मूल्य {value}।',
     payment_received: 'भुगतान मिला: {client} से {order} के लिए {amount}।',
     wo_new: '{client} का वर्क ऑर्डर {id} आपकी मंज़ूरी के लिए रुका है।',
@@ -53,6 +55,7 @@ const M = {
     summary: 'Imperial: कल से {n} अपडेट'
   },
   gu: {
+    leads_new: '{src} તરફથી {n} નવી લીડ. સોંપવા અને કૉલ કરવા લીડ્સ ખોલો.',
     order_new: 'નવો ઓર્ડર {id}, {client} તરફથી: {qty} {unit} {product}, કિંમત {value}.',
     payment_received: 'ચુકવણી મળી: {client} તરફથી {order} માટે {amount}.',
     wo_new: '{client} નો વર્ક ઓર્ડર {id} તમારી મંજૂરી માટે બાકી છે.',
