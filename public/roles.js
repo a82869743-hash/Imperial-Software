@@ -17,6 +17,7 @@ function migrateRoles() {
   let changed = false;
   Object.entries(NEW_ROLES).forEach(([r, pages]) => { if (!S.roles[r]) { S.roles[r] = pages; changed = true; } });
   Object.keys(S.roles).forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('*') && !p.includes('approvals')) { p.splice(1, 0, 'approvals'); changed = true; } });
+  if (!S.roleFeats) { S.roleFeats = { ...DEFAULT_FEATS }; changed = true; }
   if (changed) save();
 }
 
@@ -27,13 +28,14 @@ TITLES.approvals = 'Approvals';
 /* ---------- Company lock in the header ---------- */
 const _renderNav = renderNav;
 renderNav = function () {
-  const divs = myDivs();
-  if (divs.length && !divs.includes(S.division) && !(divs.length > 1 && S.division === 'all')) S.division = divs.length === 1 ? divs[0] : 'all';
+  // One company at a time. "All companies" appears only on logins the admin allowed to see them combined.
+  const divs = myDivs(), allowed = divs.length ? divs : S.divisions.map(d => d.id), combo = !!me().allco && allowed.length > 1;
+  if (!allowed.includes(S.division) && !(combo && S.division === 'all')) S.division = combo ? 'all' : allowed[0];
   _renderNav();
   const sel = $('#divSel');
-  if (divs.length === 1) { sel.hidden = true; }
-  else if (divs.length > 1) { sel.hidden = false; sel.innerHTML = `<option value="all">All my companies</option>` + divs.map(d => `<option value="${d}">${esc(coName(d))}</option>`).join(''); sel.value = S.division; }
-  else sel.hidden = false;
+  sel.hidden = allowed.length < 2;
+  sel.innerHTML = (combo ? `<option value="all">${divs.length ? 'All my companies' : 'All companies (group)'}</option>` : '') + allowed.map(d => `<option value="${d}">${esc(coName(d))}</option>`).join('');
+  sel.value = S.division;
   const n = approvalsFor().filter(a => a.mine).length;
   const link = document.querySelector('#nav a[href="#approvals"]');
   if (link && n) link.insertAdjacentHTML('beforeend', `<span class="cnt">${n}</span>`);
@@ -46,32 +48,32 @@ let rolesMigrated = false;
 go = function () { if (!rolesMigrated && S.roles) { rolesMigrated = true; migrateRoles(); } _goRoles(); };
 
 /* POs raised by store or company staff wait for the production head (or main login) to approve. */
-function poStatus() { return ['Super Admin', 'Production Head'].includes(me().role) ? 'Ordered' : 'Awaiting approval'; }
+function poStatus() { return hasFeat('approvePO') ? 'Ordered' : 'Awaiting approval'; }
 
 /* ---------- Approvals: one list, filtered to who can act ---------- */
 function approvalsFor() {
   if (!S.workorders) return [];
   const role = me().role, main = isMain(), out = [];
-  const add = (a) => out.push({ ...a, mine: main || a.roles.includes(role) });
+  const add = (a) => out.push({ ...a, mine: main || hasFeat(a.feat) });
   S.workorders.filter(inDiv).forEach(w => {
     const o = S.orders.find(x => x.id === w.order);
     if (!w.approved && advOk(o)) add({ type: 'Work order', ic: 'factory', tone: 'blue', div: w.div, title: `${w.id} · ${w.client}`, sub: `Advance received. ${prod(w.productId).name || ''}, ${w.qty} ${w.unit}`, by: 'Sales / Accounts',
-      who: approverOf(w.div), roles: packCo(w.div) ? ['Company Login'] : ['Production Head'], act: `approveWO('${w.id}')`, cta: 'Approve', href: '#workorders/' + w.id });
+      who: approverOf(w.div), roles: packCo(w.div) ? ['Company Login'] : ['Production Head'], feat: 'approveWO', act: `approveWO('${w.id}')`, cta: 'Approve', href: '#workorders/' + w.id });
     if (w.delivery && !w.delivery.ok && !w.delivery.resolved) add({ type: 'Delivery rejected', ic: 'undo-2', tone: 'red', div: w.div, title: `${w.id} · ${w.client}`, sub: `${esc(w.delivery.reason || 'No reason given')} → ${esc(w.delivery.action || '')}`, by: 'Dispatch',
-      who: approverOf(w.div), roles: packCo(w.div) ? ['Company Login'] : ['Production Head'], act: `resolveDelivery('${w.id}')`, cta: 'Confirm action', href: '#workorders/' + w.id });
+      who: approverOf(w.div), roles: packCo(w.div) ? ['Company Login'] : ['Production Head'], feat: 'approveWO', act: `resolveDelivery('${w.id}')`, cta: 'Confirm action', href: '#workorders/' + w.id });
   });
   (S.payments || []).filter(inDiv).filter(p => p.status === 'Paused till approval').forEach(p => add({ type: 'Payment paused', ic: 'pause-circle', tone: 'amber', div: p.div, title: `${p.order} · ${p.client}`, sub: `${p.label}: ${money(p.amount, p.currency)}`, by: 'Accounts',
-    who: 'Main login', roles: [], act: `approvePay('${p.id}')`, cta: 'Release', href: '#payments' }));
+    who: 'Main login', roles: [], feat: 'approvePay', act: `approvePay('${p.id}')`, cta: 'Release', href: '#payments' }));
   (S.pos || []).filter(inDiv).filter(p => p.status === 'Awaiting approval').forEach(p => { const v = (S.vendors || []).find(x => x.id === p.vendor) || {}; add({ type: 'Purchase order', ic: 'shopping-cart', tone: 'blue', div: p.div, title: `${p.id} · ${esc(v.name || p.vendor)}`, sub: `${rm(p.code).name || p.code} (${p.code}), ${p.qty} ${p.unit} @ ₹${p.rate}${p.by ? ' · raised by ' + esc(p.by) : ''}`, by: 'Purchase & Store',
-    who: approverOf(p.div), roles: packCo(p.div) ? ['Company Login'] : ['Production Head'], act: `approvePO('${p.id}')`, cta: 'Approve PO', href: '#procurement' }); });
+    who: approverOf(p.div), roles: packCo(p.div) ? ['Company Login'] : ['Production Head'], feat: 'approvePO', act: `approvePO('${p.id}')`, cta: 'Approve PO', href: '#procurement' }); });
   (S.vendors || []).filter(v => !v.approved).forEach(v => add({ type: 'New vendor', ic: 'building-2', tone: 'violet', title: esc(v.name), sub: `${esc(v.city || '')} · ${Object.keys(v.rates || {}).length} materials quoted`, by: 'Purchase & Store',
-    who: 'Main login', roles: [], act: `approveVendor('${v.id}')`, cta: 'Approve vendor', href: '#procurement' }));
+    who: 'Main login', roles: [], feat: 'approveVendor', act: `approveVendor('${v.id}')`, cta: 'Approve vendor', href: '#procurement' }));
   (S.inventory || []).filter(inDiv).forEach(i => (i.inward || []).filter(l => l.qa === 'Quarantine').forEach(l => add({ type: 'QA release', ic: 'shield-alert', tone: 'amber', div: i.div, title: `${esc(i.name)} · lot ${esc(l.lot)}`, sub: `${l.qty} ${i.unit} in quarantine since ${l.date}`, by: 'Store',
-    who: 'Lab / R&D', roles: ['Lab / R&D'], act: `releaseLot('${i.code}','${l.lot}')`, cta: 'Release lot', href: '#inventory' })));
+    who: 'Lab / R&D', roles: ['Lab / R&D'], feat: 'qaRelease', act: `releaseLot('${i.code}','${l.lot}')`, cta: 'Release lot', href: '#inventory' })));
   (S.leaves || []).filter(l => l.status === 'Pending').forEach(l => add({ type: 'Leave', ic: 'calendar-off', tone: 'grey', title: `${esc(uname(l.user))} · ${l.from} to ${l.to}`, sub: esc(l.reason || ''), by: 'Staff',
-    who: 'HR', roles: ['HR'], act: `approveLeave('${l.id}')`, cta: 'Approve', href: '#attendance' }));
+    who: 'HR', roles: ['HR'], feat: 'approveLeave', act: `approveLeave('${l.id}')`, cta: 'Approve', href: '#attendance' }));
   (S.results || []).filter(r => !r.audited).forEach((r, i) => add({ type: 'Test audit', ic: 'clipboard-check', tone: 'violet', title: `${esc(uname(r.user))} · ${esc(((S.tests || []).find(t => t.id === r.test) || {}).title || r.test)}`, sub: `Score ${r.score}%${r.flags ? ` · ${r.flags} proctoring flag${r.flags > 1 ? 's' : ''}` : ''}`, by: 'HR',
-    who: 'Jagruti Mam', roles: ['Marketing Head'], act: `auditResult(${S.results.indexOf(r)})`, cta: 'Mark audited', href: '#training' }));
+    who: 'Jagruti Mam', roles: ['Marketing Head'], feat: 'auditTests', act: `auditResult(${S.results.indexOf(r)})`, cta: 'Mark audited', href: '#training' }));
   return out;
 }
 function resolveDelivery(id) { const w = S.workorders.find(x => x.id === id); w.delivery.resolved = true; w.delivery.resolvedBy = me().name; logA(`${id}: delivery action "${w.delivery.action}" confirmed`); toast('Action confirmed'); save(); rerender(); }

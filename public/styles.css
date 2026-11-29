@@ -620,3 +620,20 @@ label.btn{cursor:pointer}
 .itest{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .itest>svg.lucide{width:18px;height:18px;color:var(--blue);flex:none}
 @media (max-width:820px){.itests{grid-template-columns:1fr}}
+
+/* ---------- Login form: modules, features, companies ---------- */
+.acc-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:14px;border-top:1px solid var(--line);font-size:14px}
+.acc-h:first-child{margin-top:0;padding-top:0;border-top:0}
+.acc-h svg.lucide{width:16px;height:16px;color:var(--blue,#1f5fd1)}
+.acc-h span{color:var(--muted);font-size:12.5px;font-weight:500}
+.acc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 14px}
+.acc-grid.f{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.acc-g{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:4px 0 2px}
+.acc-c{align-items:flex-start!important;padding:3px 0}
+.acc-c small{display:block;color:var(--muted);font-size:11.5px;font-weight:500}
+.acc-c input:disabled+span{opacity:.6}
+.form label.chk{flex-direction:row;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.form label.chk.acc-c{align-items:flex-start;padding:4px 0}
+.form label.chk.acc-c input{margin-top:2px;flex:none}
+select.perm,.tbl.edit td select{background-repeat:no-repeat;background-position:right 8px center}
+select.perm{padding-right:26px}

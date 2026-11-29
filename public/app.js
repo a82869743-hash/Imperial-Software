@@ -22,6 +22,7 @@ function seed() {
       { id: 'PACK', name: 'Imperial Flexipack', short: 'Flexipack' },
       { id: 'BINC', name: 'Bhavin Incorporation', short: 'Bhavin Incorporation' }
     ],
+    roleFeats: { 'Production Head': ['approveWO', 'approvePO'], 'Marketing Head': ['auditTests'], Accounts: ['salary'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease'] },
     roles: {
       'Super Admin': ['*'],
       'Production Head': ['dashboard', 'approvals', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
@@ -46,8 +47,8 @@ function seed() {
       { id: 'U10', name: 'Chem Team', role: 'Company Login', salary: 0, divs: ['CHEM'] },
       { id: 'U11', name: 'Agro Team', role: 'Company Login', salary: 0, divs: ['AGRO'] },
       { id: 'U12', name: 'Spc Team', role: 'Company Login', salary: 0, divs: ['SPC'] },
-      { id: 'U13', name: 'Flexipack Team', role: 'Company Login', salary: 0, divs: ['PACK'] },
-      { id: 'U14', name: 'Bhavin Inc Team', role: 'Company Login', salary: 0, divs: ['BINC'] },
+      { id: 'U13', name: 'Flexipack Team', role: 'Company Login', salary: 0, divs: ['PACK'], feats: ['approveWO', 'approvePO'] },
+      { id: 'U14', name: 'Bhavin Inc Team', role: 'Company Login', salary: 0, divs: ['BINC'], feats: ['approveWO', 'approvePO'] },
       { id: 'U15', name: 'ICI Team', role: 'Company Login', salary: 0, divs: ['ICI'] }
     ],
     products: [
@@ -169,8 +170,8 @@ function seed() {
 /* ---------- Server sync ---------- */
 // Shared data is stored per key on the server. Each save sends only the keys that changed;
 // if someone else changed the same key meanwhile, their version is merged item by item with ours.
-const OBJ_KEYS = ['divModules', 'workflows', 'templates', 'settings', 'roleView', 'market', 'internPlans'];
-const SHARED = ['internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
+const OBJ_KEYS = ['roleFeats', 'divModules', 'workflows', 'templates', 'settings', 'roleView', 'market', 'internPlans'];
+const SHARED = ['roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
   'formulations', 'samples', 'machines', 'tasks', 'activity', 'attendance', 'leaves', 'holidays', 'modules', 'tests', 'results', 'countries', 'notifs', 'log'];
 let S, VER = {}, SYNCED = {}, saveTimer = null, flushing = false;
 
@@ -315,7 +316,24 @@ const groupCos = base => S.divisions.filter(x => grpOf(x.id) === base).sort((a, 
 const packCo = d => d === 'PACK' || d === 'BINC'; // Bhavin Incorporation follows the Flexipack flow
 const inDiv = r => S.division === 'all' || !r.div || grpOf(r.div) === grpOf(S.division);
 const inMkt = r => S.division === 'all' || !r.div || r.div === S.division;
-const can = page => { const p = S.roles[me().role] || []; if (S.division !== 'all' && page !== 'dashboard' && page !== 'admin' && !divHas(S.division, page)) return false; return p.includes('*') || p.includes(page); };
+/* Access: what a login can open (modules) and do (features). A login uses its team template unless the admin
+   ticked its own list. Super Admin has everything. */
+const FEATURES = [
+  ['approveWO', 'Approve work orders and rejected deliveries', 'workorders'],
+  ['approvePO', 'Approve purchase orders', 'procurement'],
+  ['approveVendor', 'Approve new vendors', 'procurement'],
+  ['approvePay', 'Release paused payments', 'payments'],
+  ['qaRelease', 'Release quarantined stock lots', 'lab'],
+  ['approveLeave', 'Approve leave', 'attendance'],
+  ['auditTests', 'Audit test results', 'training'],
+  ['salary', 'See salaries', 'attendance']
+];
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO'], 'Marketing Head': ['auditTests'], Accounts: ['salary'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease'] };
+const tplFeats = role => (S.roleFeats || {})[role] ?? DEFAULT_FEATS[role] ?? [];
+const pagesOf = u => u.role === 'Super Admin' ? ['*'] : u.mods || S.roles[u.role] || [];
+const featsOf = u => u.role === 'Super Admin' ? ['*'] : u.feats || tplFeats(u.role);
+const hasFeat = f => { const l = featsOf(me()); return l.includes('*') || l.includes(f); };
+const can = page => { const p = pagesOf(me()); if (S.division !== 'all' && page !== 'dashboard' && page !== 'admin' && !divHas(S.division, page)) return false; return p.includes('*') || p.includes(page); };
 const lowStock = () => S.inventory.filter(i => inDiv(i) && i.qty < i.min);
 const paidFor = o => S.payments.filter(p => p.order === o && p.status === 'Received').reduce((a, p) => a + p.amount, 0);
 const orderTotal = o => o.qty * o.rate;
@@ -382,7 +400,7 @@ function go() {
   $('#title').textContent = TITLES[page] || 'Work Order';
   const grp = (NAV.find(g => g[1].some(x => x[0] === page)) || ['Operations'])[0];
   $('#crumb').innerHTML = `Imperial<i data-lucide="chevron-right"></i>${grp}${arg ? `<i data-lucide="chevron-right"></i>${esc(TITLES[page] || '')}` : ''}<i data-lucide="chevron-right"></i>`;
-  if (!can(page)) { $('#view').innerHTML = `<div class="alert err"><i data-lucide="lock"></i> Your role (<b>${me().role}</b>) does not have access to this module. Ask the Super Admin to enable it in Admin &amp; Roles.</div>`; return; }
+  if (!can(page)) { $('#view').innerHTML = `<div class="alert err"><i data-lucide="lock"></i> This login does not have this module. Ask the admin to tick it under Admin &amp; Roles.</div>`; return; }
   ($('#view').innerHTML = (PAGES[page] || PAGES.dashboard)(arg));
   save();
 }
@@ -989,8 +1007,8 @@ PAGES.admin = () => {
     <div class="tw"><table class="tbl"><tr><th>Module</th>${S.divisions.map(d => `<th style="font-size:11px">${esc(d.name)}</th>`).join('')}</tr>
     ${pages.map(p => `<tr><td>${TITLES[p]}</td>${S.divisions.map(d => `<td><input type="checkbox" aria-label="${TITLES[p]} for ${esc(d.name)}" ${divHas(d.id, p) ? 'checked' : ''} onchange="toggleDivModule('${d.id}','${p}',this.checked)"></td>`).join('')}</tr>`).join('')}</table></div></div>
   <div class="card"><h3>Users<span class="sp"></span><button class="btn sm p" onclick="userForm()">+ Add user</button></h3>
-    ${S.users.map(u => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)${u.active ? '' : ';opacity:.5'}"><div class="avatar">${esc(u.name[0])}</div><div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.intern ? ' <span class="pill grey">Intern</span>' : ''}<div class="muted small">${esc(u.role)} · ${esc(u.email || '')} ${esc(u.phone || '')}</div></div><button class="btn sm" onclick="userForm('${u.id}')">Edit</button></div>`).join('')}</div>
-  <div class="card"><h3>Role × feature permissions (Super Admin)</h3><div class="tw"><table class="tbl"><tr><th>Module</th>${Object.keys(S.roles).filter(r => r !== 'Super Admin').map(r => `<th style="font-size:10px">${r}</th>`).join('')}</tr>
+    ${S.users.map(u => `<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line)${u.active ? '' : ';opacity:.5'}"><div class="avatar">${esc(u.name[0])}</div><div style="flex:1;min-width:0"><b>${esc(u.name)}</b>${u.intern ? ' <span class="pill grey">Intern</span>' : ''}<div class="muted small">${accessLine(u)}</div></div><button class="btn sm" onclick="userForm('${u.id}')">Edit</button></div>`).join('')}</div>
+  <div class="card" style="grid-column:1/-1"><h3>Team templates</h3><p class="muted small" style="margin:-4px 0 10px">The starting point for each login. A login can still get its own modules and features under Users.</p><div class="tw"><table class="tbl"><tr><th>Module</th>${Object.keys(S.roles).filter(r => r !== 'Super Admin').map(r => `<th style="font-size:10px">${r}</th>`).join('')}</tr>
     ${pages.map(p => `<tr><td>${TITLES[p]}</td>${Object.keys(S.roles).filter(r => r !== 'Super Admin').map(r => `<td>${permCell(r, p)}</td>`).join('')}</tr>`).join('')}</table></div></div></div>
   <div class="card" style="margin-top:16px"><h3>Audit log</h3>${S.log.slice(0, 15).map(l => `<div class="small">${l.at} · <b>${esc(l.by)}</b>: ${esc(l.text)}</div>`).join('') || '<span class="muted">No activity yet</span>'}</div>`;
 };
@@ -1042,7 +1060,7 @@ window.removeEventListener('hashchange', _go); window.addEventListener('hashchan
   try { empty = await load(); } catch (e) { return; }
   $('#divSel').onchange = e => { S.division = e.target.value; rerender(); };
   if (empty) {
-    if (me().role === 'Super Admin') { const d = seed(); S.divisions = d.divisions; S.roles = d.roles; SHARED.forEach(k => { if (!(k in S)) S[k] = Array.isArray(d[k]) ? [] : {}; }); go(); firstRun(); }
+    if (me().role === 'Super Admin') { const d = seed(); S.divisions = d.divisions; S.roles = d.roles; S.roleFeats = { ...DEFAULT_FEATS }; SHARED.forEach(k => { if (!(k in S)) S[k] = Array.isArray(d[k]) ? [] : {}; }); go(); firstRun(); }
     else $('#view').innerHTML = '<div class="alert info">The system is being set up. Please check back once the admin has finished.</div>';
     return;
   }

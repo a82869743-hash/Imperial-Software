@@ -21,6 +21,14 @@ CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL, versio
 `);
 // Company lock: comma list of company codes the login may see (empty = whole group).
 if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'divs'").get()) db.exec("ALTER TABLE users ADD COLUMN divs TEXT DEFAULT ''");
+// Per-login access: username to sign in with, modules (JSON list, null = team template), features (JSON list, null = team template),
+// and whether the login may see all its companies combined.
+const addCol = (c, def) => { if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = ?").get(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${def}`); };
+addCol('username', 'TEXT'); addCol('mods', 'TEXT'); addCol('feats', 'TEXT'); addCol('allco', 'INTEGER DEFAULT 0');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)');
+db.exec("UPDATE users SET allco = 1 WHERE role = 'Super Admin' AND allco = 0 AND mods IS NULL AND feats IS NULL AND username IS NULL");
+// Bhavin Sir's company logins approve their own work orders and POs (Flexipack flow).
+db.exec(`UPDATE users SET feats = '["approveWO","approvePO"]' WHERE role = 'Company Login' AND feats IS NULL AND (',' || divs || ',' LIKE '%,PACK,%' OR ',' || divs || ',' LIKE '%,BINC,%')`);
 
 /* ---------- Passwords & sessions ---------- */
 function hashPass(pw) { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + crypto.scryptSync(pw, salt, 64).toString('hex'); }
@@ -31,11 +39,14 @@ function checkPass(pw, stored) {
 }
 const normPhone = p => (p || '').replace(/[^\d]/g, '').slice(-10) || null;
 const normEmail = e => (e || '').trim().toLowerCase() || null;
+const normUser = n => (n || '').trim().toLowerCase() || null;
+const USER_RE = /^[a-z][a-z0-9._-]{2,29}$/;
+const jsonList = v => Array.isArray(v) ? JSON.stringify(v.filter(x => typeof x === 'string' && x.length < 40).slice(0, 80)) : null;
 
 // First run: create the Super Admin. Password comes from ADMIN_PASSWORD or is generated and printed once.
 if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) {
   const pw = process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('base64url');
-  db.prepare('INSERT INTO users (id,name,email,phone,role,pass) VALUES (?,?,?,?,?,?)')
+  db.prepare('INSERT INTO users (id,name,email,phone,role,pass,allco) VALUES (?,?,?,?,?,?,1)')
     .run('U1', 'Admin', normEmail(process.env.ADMIN_EMAIL || 'admin@imperial.local'), normPhone(process.env.ADMIN_PHONE), 'Super Admin', hashPass(pw));
   console.log(`\nSuper Admin created: ${process.env.ADMIN_EMAIL || 'admin@imperial.local'}  password: ${pw}\n(change it from Admin → Users after logging in)\n`);
 }
@@ -63,7 +74,7 @@ const MODULE_KEYS = {
   procurement: ['vendors', 'pos', 'market', 'inventory'], lab: ['formulations', 'samples', 'inventory'],
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans'], market: ['countries'],
-  admin: ['divisions', 'roles', 'roleView', 'divModules', 'workflows', 'templates', 'settings'],
+  admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
   settings: ['workflows', 'templates', 'settings']
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'attendance', 'leaves', 'results'];
@@ -78,9 +89,22 @@ function viewOnly(role) {
   const r = db.prepare("SELECT value FROM kv WHERE key = 'roleView'").get();
   return (r ? JSON.parse(r.value)[role] : null) || [];
 }
+// Team template features until the main login has saved its own (roleFeats).
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO'], 'Marketing Head': ['auditTests'], Accounts: ['salary'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease'] };
+const parseList = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
+const userPages = u => u.role === 'Super Admin' ? ['*'] : (u.mods && parseList(u.mods)) || rolePages(u.role);
+// Features (approvals, salaries, ...): the login's own list, else its team template's.
+function userFeats(u) {
+  if (u.role === 'Super Admin') return ['*'];
+  if (u.feats && parseList(u.feats)) return parseList(u.feats);
+  const r = db.prepare("SELECT value FROM kv WHERE key = 'roleFeats'").get();
+  const map = r ? JSON.parse(r.value) : DEFAULT_FEATS;
+  return map[u.role] ?? DEFAULT_FEATS[u.role] ?? []; // a team not saved yet keeps its defaults
+}
+const hasFeat = (u, f) => { const l = userFeats(u); return l.includes('*') || l.includes(f); };
 function canWrite(user, key) {
   const ro = viewOnly(user.role);
-  const pages = rolePages(user.role).filter(p => !ro.includes(p));
+  const pages = userPages(user).filter(p => !ro.includes(p));
   if (pages.includes('*') || COMMON.includes(key)) return true;
   return pages.some(p => (MODULE_KEYS[p] || []).includes(key));
 }
@@ -108,8 +132,8 @@ function mergeScoped(user, key, incoming, current) {
   const hidden = (Array.isArray(current) ? current : []).filter(r => r && r.div && !canSee(divs, key, r.div));
   return { value: [...incoming, ...hidden] };
 }
-const seesSalary = u => ['Super Admin', 'HR', 'Accounts'].includes(u.role);
-const publicUser = (u, viewer) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, divs: userDivs(u), intern: !!u.intern, joined: u.joined, active: !!u.active, ...(seesSalary(viewer) || viewer.id === u.id ? { salary: u.salary } : {}) });
+const seesSalary = u => hasFeat(u, 'salary');
+const publicUser = (u, viewer) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, divs: userDivs(u), username: u.username || '', mods: u.mods ? parseList(u.mods) : null, feats: u.feats ? parseList(u.feats) : null, allco: !!u.allco, intern: !!u.intern, joined: u.joined, active: !!u.active, ...(seesSalary(viewer) || viewer.id === u.id ? { salary: u.salary } : {}) });
 const adminOnly = (req, res, next) => req.user.role === 'Super Admin' ? next() : res.status(403).json({ error: 'Super Admin only' });
 
 /* ---------- App ---------- */
@@ -138,8 +162,9 @@ app.post('/api/login', (req, res) => {
   if (a.n >= 10) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
   const id = String(req.body.login || '').trim();
   const u = id.includes('@') ? db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(normEmail(id))
-    : db.prepare('SELECT * FROM users WHERE phone = ? AND active = 1').get(normPhone(id));
-  if (!u || !checkPass(String(req.body.password || ''), u.pass)) { a.n++; attempts.set(ip, a); return res.status(401).json({ error: 'Wrong email/mobile or password' }); }
+    : /^[\d+\s()-]+$/.test(id) ? db.prepare('SELECT * FROM users WHERE phone = ? AND active = 1').get(normPhone(id))
+    : db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(normUser(id));
+  if (!u || !checkPass(String(req.body.password || ''), u.pass)) { a.n++; attempts.set(ip, a); return res.status(401).json({ error: 'Wrong username, mobile or password' }); }
   attempts.delete(ip);
   const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.set('Set-Cookie', `sid=${newSession(u.id)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
@@ -229,24 +254,30 @@ app.get('/files/:name', (req, res, next) => {
 
 /* Users (Super Admin) */
 app.post('/api/users', auth, adminOnly, (req, res) => {
-  const b = req.body, email = normEmail(b.email), phone = normPhone(b.phone);
-  if (!b.name || !b.role || (!email && !phone)) return res.status(400).json({ error: 'Name, role and email or mobile are required' });
+  const b = req.body, email = normEmail(b.email), phone = normPhone(b.phone), username = normUser(b.username);
+  if (!b.name || !b.role || (!email && !phone && !username)) return res.status(400).json({ error: 'Name, team and a username, mobile or email are required' });
+  if (username && !USER_RE.test(username)) return res.status(400).json({ error: 'Username: 3 to 30 letters or digits, starting with a letter' });
   if (String(b.password || '').length < 8) return res.status(400).json({ error: 'Password needs at least 8 characters' });
   const id = 'U' + crypto.randomBytes(4).toString('hex');
   const divs = Array.isArray(b.divs) ? b.divs.join(',') : String(b.divs || '');
-  try { db.prepare('INSERT INTO users (id,name,email,phone,role,pass,salary,intern,joined,divs) VALUES (?,?,?,?,?,?,?,?,?,?)').run(id, b.name, email, phone, b.role, hashPass(b.password), +b.salary || 0, b.intern ? 1 : 0, b.joined || new Date().toISOString().slice(0, 10), divs); }
-  catch (e) { return res.status(400).json({ error: 'That email or mobile is already used' }); }
+  try { db.prepare('INSERT INTO users (id,name,email,phone,username,role,pass,salary,intern,joined,divs,mods,feats,allco) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id, b.name, email, phone, username, b.role, hashPass(b.password), +b.salary || 0, b.intern ? 1 : 0, b.joined || new Date().toISOString().slice(0, 10), divs, jsonList(b.mods), jsonList(b.feats), b.allco ? 1 : 0); }
+  catch (e) { return res.status(400).json({ error: 'That username, email or mobile is already used' }); }
   res.json({ id });
 });
 app.patch('/api/users/:id', auth, adminOnly, (req, res) => {
   const b = req.body, u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.params.id);
   if (!u) return res.status(404).json({ error: 'No such user' });
   if (u.id === req.user.id && (b.role && b.role !== 'Super Admin' || b.active === false)) return res.status(400).json({ error: 'You cannot demote or deactivate yourself' });
+  const username = b.username !== undefined ? normUser(b.username) : u.username;
+  if (username && !USER_RE.test(username)) return res.status(400).json({ error: 'Username: 3 to 30 letters or digits, starting with a letter' });
   try {
-    db.prepare('UPDATE users SET name=?, email=?, phone=?, role=?, salary=?, intern=?, active=? WHERE id=?').run(
-      b.name ?? u.name, b.email !== undefined ? normEmail(b.email) : u.email, b.phone !== undefined ? normPhone(b.phone) : u.phone,
+    db.prepare('UPDATE users SET name=?, email=?, phone=?, username=?, role=?, salary=?, intern=?, active=? WHERE id=?').run(
+      b.name ?? u.name, b.email !== undefined ? normEmail(b.email) : u.email, b.phone !== undefined ? normPhone(b.phone) : u.phone, username,
       b.role ?? u.role, b.salary ?? u.salary, b.intern !== undefined ? (b.intern ? 1 : 0) : u.intern, b.active !== undefined ? (b.active ? 1 : 0) : u.active, u.id);
-  } catch (e) { return res.status(400).json({ error: 'That email or mobile is already used' }); }
+  } catch (e) { return res.status(400).json({ error: 'That username, email or mobile is already used' }); }
+  if (b.mods !== undefined) db.prepare('UPDATE users SET mods = ? WHERE id = ?').run(jsonList(b.mods), u.id);
+  if (b.feats !== undefined) db.prepare('UPDATE users SET feats = ? WHERE id = ?').run(jsonList(b.feats), u.id);
+  if (b.allco !== undefined) db.prepare('UPDATE users SET allco = ? WHERE id = ?').run(b.allco ? 1 : 0, u.id);
   if (b.divs !== undefined) {
     if (u.id === req.user.id && (Array.isArray(b.divs) ? b.divs.length : b.divs)) return res.status(400).json({ error: 'The main login must keep access to every company' });
     db.prepare('UPDATE users SET divs = ? WHERE id = ?').run(Array.isArray(b.divs) ? b.divs.join(',') : String(b.divs || ''), u.id);
@@ -265,9 +296,9 @@ const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'imperial-demo';
 app.post('/api/demo-users', auth, adminOnly, (req, res) => {
   const orders = db.prepare("SELECT value FROM kv WHERE key = 'orders'").get();
   if ((orders && JSON.parse(orders.value).length) || db.prepare('SELECT COUNT(*) n FROM users').get().n > 1) return res.status(400).json({ error: 'Demo data can only be loaded into an empty system' });
-  const ins = db.prepare('INSERT OR IGNORE INTO users (id,name,email,role,pass,salary,intern,joined,divs) VALUES (?,?,?,?,?,?,?,?,?)');
+  const ins = db.prepare('INSERT OR IGNORE INTO users (id,name,email,username,role,pass,salary,intern,joined,divs,feats,allco) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)');
   const hash = hashPass(DEMO_PASSWORD);
-  (req.body.users || []).forEach(u => ins.run(u.id, u.name, u.name.split(' ')[0].toLowerCase() + '@imperial.demo', u.role, hash, +u.salary || 0, u.intern ? 1 : 0, u.joined || null, (u.divs || []).join(',')));
+  (req.body.users || []).forEach(u => { const n = u.name.split(' ')[0].toLowerCase(); ins.run(u.id, u.name, n + '@imperial.demo', n, u.role, hash, +u.salary || 0, u.intern ? 1 : 0, u.joined || null, (u.divs || []).join(','), jsonList(u.feats), u.allco ? 1 : 0); });
   res.json({ ok: true, password: DEMO_PASSWORD });
 });
 
