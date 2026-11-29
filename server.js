@@ -70,8 +70,8 @@ function auth(req, res, next) {
 const MODULE_KEYS = {
   leads: ['leads'], inquiries: ['inquiries', 'leads'], products: ['products'],
   orders: ['orders', 'payments', 'inquiries'], payments: ['payments', 'orders'], invoices: ['invoices', 'workorders', 'payments'],
-  workorders: ['workorders', 'orders', 'inventory', 'formulations', 'pos'], inventory: ['inventory', 'pos'],
-  procurement: ['vendors', 'pos', 'market', 'inventory'], lab: ['formulations', 'samples', 'inventory'],
+  workorders: ['workorders', 'orders', 'inventory', 'formulations', 'pos', 'sampleReqs'], inventory: ['inventory', 'pos'], sampling: ['sampleReqs'],
+  procurement: ['vendors', 'pos', 'market', 'inventory'], lab: ['formulations', 'samples', 'inventory', 'sampleReqs'],
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
@@ -90,7 +90,7 @@ function viewOnly(role) {
   return (r ? JSON.parse(r.value)[role] : null) || [];
 }
 // Team template features until the main login has saved its own (roleFeats).
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO'], 'Marketing Head': ['auditTests'], Accounts: ['salary'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const parseList = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const userPages = u => u.role === 'Super Admin' ? ['*'] : (u.mods && parseList(u.mods)) || rolePages(u.role);
 // Features (approvals, salaries, ...): the login's own list, else its team template's.
@@ -111,7 +111,7 @@ function canWrite(user, key) {
 /* ---------- Company lock ----------
    Records in these lists carry a company code (div). A login locked to some companies only receives their records,
    and a save from it keeps the other companies' records untouched on the server. Records with no company stay shared. */
-const DIV_KEYS = ['leads', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'formulations', 'samples', 'pos', 'invoices', 'machines'];
+const DIV_KEYS = ['sampleReqs', 'leads', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'formulations', 'samples', 'pos', 'invoices', 'machines'];
 // Companies that share every list except marketing (one GST number, one production): Imperial Chem Incorporation uses Imperial Agro's data.
 const CO_GROUP = { ICI: 'AGRO' }, MKT_KEYS = ['leads', 'inquiries'];
 const grp = d => CO_GROUP[d] || d;
@@ -132,6 +132,22 @@ function mergeScoped(user, key, incoming, current) {
   const hidden = (Array.isArray(current) ? current : []).filter(r => r && r.div && !canSee(divs, key, r.div));
   return { value: [...incoming, ...hidden] };
 }
+/* ---------- Secret fields ----------
+   Formulation recipes and internal product codes only ever leave the server for logins with the matching feature.
+   A save from any other login keeps the hidden fields as they are on the server. */
+const SECRET = { formulations: { feat: 'recipes', id: 'batch', fields: ['items', 'notes'] }, products: { feat: 'codes', id: 'id', fields: ['code'] } };
+function stripSecret(user, key, value) {
+  const s = SECRET[key];
+  if (!s || !Array.isArray(value) || hasFeat(user, s.feat)) return value;
+  return value.map(r => { if (!r || typeof r !== 'object') return r; const c = { ...r, secret: true }; s.fields.forEach(f => delete c[f]); return c; });
+}
+function restoreSecret(user, key, incoming, current) {
+  const s = SECRET[key];
+  if (!s || !Array.isArray(incoming) || hasFeat(user, s.feat)) return incoming;
+  const old = new Map((Array.isArray(current) ? current : []).map(r => [r && r[s.id], r]));
+  return incoming.map(r => { if (!r || typeof r !== 'object') return r; const c = { ...r }; delete c.secret; const o = old.get(r[s.id]); s.fields.forEach(f => { if (o && f in o) c[f] = o[f]; else delete c[f]; }); return c; });
+}
+const scoped = (user, key, value) => stripSecret(user, key, scopeValue(user, key, value));
 const seesSalary = u => hasFeat(u, 'salary');
 const publicUser = (u, viewer) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, divs: userDivs(u), username: u.username || '', mods: u.mods ? parseList(u.mods) : null, feats: u.feats ? parseList(u.feats) : null, allco: !!u.allco, simple: !!u.simple, intern: !!u.intern, joined: u.joined, active: !!u.active, ...(seesSalary(viewer) || viewer.id === u.id ? { salary: u.salary } : {}) });
 const adminOnly = (req, res, next) => req.user.role === 'Super Admin' ? next() : res.status(403).json({ error: 'Super Admin only' });
@@ -155,6 +171,16 @@ app.use((req, res, next) => {
 // Health check for Docker / load balancers.
 app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.json({ ok: true }); } catch (e) { res.status(500).json({ ok: false }); } });
 
+// A login that can see recipes or approve samples signing in from a new phone or computer: tell the main logins.
+db.exec('CREATE TABLE IF NOT EXISTS devices (user_id TEXT, ua TEXT, first INTEGER, PRIMARY KEY (user_id, ua))');
+function newDeviceCheck(u, req) {
+  const ua = crypto.createHash('sha256').update(String(req.headers['user-agent'] || '')).digest('hex').slice(0, 24);
+  if (db.prepare('SELECT 1 FROM devices WHERE user_id = ? AND ua = ?').get(u.id, ua)) return;
+  const first = !db.prepare('SELECT 1 FROM devices WHERE user_id = ?').get(u.id);
+  db.prepare('INSERT INTO devices VALUES (?,?,?)').run(u.id, ua, Date.now());
+  if (!first && (hasFeat(u, 'recipes') || hasFeat(u, 'approveSample')) && u.role !== 'Super Admin')
+    addNotifs(db.prepare("SELECT id FROM users WHERE role = 'Super Admin' AND active = 1 AND simple = 0").all().map(a => ({ to: a.id, text: `Security: ${u.name} signed in from a new phone or computer. This login can see formulation recipes.` })));
+}
 const attempts = new Map();
 app.post('/api/login', (req, res) => {
   const ip = req.ip, a = attempts.get(ip) || { n: 0, t: Date.now() };
@@ -166,6 +192,7 @@ app.post('/api/login', (req, res) => {
     : db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(normUser(id));
   if (!u || !checkPass(String(req.body.password || ''), u.pass)) { a.n++; attempts.set(ip, a); return res.status(401).json({ error: 'Wrong username, mobile or password' }); }
   attempts.delete(ip);
+  newDeviceCheck(u, req);
   const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.set('Set-Cookie', `sid=${newSession(u.id)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
   res.json({ ok: true });
@@ -181,13 +208,13 @@ app.post('/api/password', auth, (req, res) => {
 // Everything the app needs on load: me, users, all shared data with versions.
 app.get('/api/state', auth, (req, res) => {
   const data = {}, versions = {};
-  db.prepare('SELECT key, value, version FROM kv').all().forEach(r => { if (KEYS.includes(r.key)) { data[r.key] = scopeValue(req.user, r.key, JSON.parse(r.value)); versions[r.key] = r.version; } });
+  db.prepare('SELECT key, value, version FROM kv').all().forEach(r => { if (KEYS.includes(r.key)) { data[r.key] = scoped(req.user, r.key, JSON.parse(r.value)); versions[r.key] = r.version; } });
   res.json({ me: publicUser(req.user, req.user), users: db.prepare('SELECT * FROM users ORDER BY name').all().map(u => publicUser(u, req.user)), data, versions, empty: !Object.keys(data).length });
 });
 // Light poll: only keys changed since the client's versions.
 app.post('/api/changes', auth, (req, res) => {
   const have = req.body.versions || {}, out = {}, versions = {};
-  db.prepare('SELECT key, value, version FROM kv').all().forEach(r => { if (KEYS.includes(r.key) && r.version !== have[r.key]) { out[r.key] = scopeValue(req.user, r.key, JSON.parse(r.value)); versions[r.key] = r.version; } });
+  db.prepare('SELECT key, value, version FROM kv').all().forEach(r => { if (KEYS.includes(r.key) && r.version !== have[r.key]) { out[r.key] = scoped(req.user, r.key, JSON.parse(r.value)); versions[r.key] = r.version; } });
   res.json({ data: out, versions });
 });
 // Save one shared key. `base` is the version the client edited; a newer server version returns 409 with the latest.
@@ -196,18 +223,63 @@ app.put('/api/data/:key', auth, (req, res) => {
   if (!KEYS.includes(key)) return res.status(404).json({ error: 'Unknown data' });
   if (!canWrite(req.user, key)) return res.status(403).json({ error: 'Your role cannot change ' + key });
   const cur = db.prepare('SELECT version, value FROM kv WHERE key = ?').get(key);
-  if (cur && req.body.base !== undefined && req.body.base !== cur.version) return res.status(409).json({ value: scopeValue(req.user, key, JSON.parse(cur.value)), version: cur.version });
+  if (cur && req.body.base !== undefined && req.body.base !== cur.version) return res.status(409).json({ value: scoped(req.user, key, JSON.parse(cur.value)), version: cur.version });
   const m = mergeScoped(req.user, key, req.body.value, cur && JSON.parse(cur.value));
   if (m.error) return res.status(403).json({ error: m.error });
-  const version = (cur ? cur.version : 0) + 1;
-  db.prepare('INSERT INTO kv (key,value,version,updated_at,updated_by) VALUES (?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, version=excluded.version, updated_at=excluded.updated_at, updated_by=excluded.updated_by')
-    .run(key, JSON.stringify(m.value), version, Date.now(), req.user.id);
+  const value = restoreSecret(req.user, key, m.value, cur && JSON.parse(cur.value));
+  const version = putKV(key, value, req.user.id);
+  try { afterSave(key, cur ? JSON.parse(cur.value) : null, value, req.user); } catch (e) { console.error('afterSave', key, e); }
   res.json({ version });
+});
+
+/* Shared data helpers for server-side work (alerts, stock deduction). */
+function getKV(key, def) { const r = db.prepare('SELECT value FROM kv WHERE key = ?').get(key); return r ? JSON.parse(r.value) : def; }
+function putKV(key, value, by = 'server') {
+  const cur = db.prepare('SELECT version FROM kv WHERE key = ?').get(key), version = (cur ? cur.version : 0) + 1;
+  db.prepare('INSERT INTO kv (key,value,version,updated_at,updated_by) VALUES (?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, version=excluded.version, updated_at=excluded.updated_at, updated_by=excluded.updated_by')
+    .run(key, JSON.stringify(value), version, Date.now(), by);
+  return version;
+}
+const todayStr = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10); // India date
+function addNotifs(list) { if (!list.length) return; const n = getKV('notifs', []); list.forEach(x => n.unshift({ date: todayStr(), ...x })); putKV('notifs', n.slice(0, 2000)); }
+
+/* Stock deduction for a production stage advanced by a login that cannot see the recipe:
+   the client marks the work order, the server deducts using the full formulation. Each work order once. */
+db.exec('CREATE TABLE IF NOT EXISTS deducted (wo TEXT PRIMARY KEY, at INTEGER)');
+const toKg = (q, unit, density) => unit === 'L' ? q * (density || 1) : q;
+function serverDeduct(wos) {
+  const pending = wos.filter(w => w && w.deductPending && !db.prepare('SELECT 1 FROM deducted WHERE wo = ?').get(w.id));
+  if (!pending.length) return;
+  const forms = getKV('formulations', []), prods = getKV('products', []), inv = getKV('inventory', []), all = getKV('workorders', []);
+  pending.forEach(w => {
+    const f = forms.find(x => x.batch === w.formula), p = prods.find(x => x.id === w.productId) || {}, kg = toKg(w.qty, w.unit, p.density);
+    const lots = [];
+    if (f) (f.items || []).forEach(it => { const r = inv.find(x => x.code === it.code); if (r) { lots.push({ code: it.code, lot: r.serial, qty: Math.round(kg * it.pct / 100) }); r.qty = Math.max(0, Math.round(r.qty - kg * it.pct / 100)); } });
+    const sw = all.find(x => x.id === w.id); if (sw) { sw.deductPending = false; sw.deducted = true; if (!sw.lotsUsed) sw.lotsUsed = lots; }
+    db.prepare('INSERT OR IGNORE INTO deducted VALUES (?,?)').run(w.id, Date.now());
+  });
+  putKV('inventory', inv); putKV('workorders', all);
+}
+function afterSave(key, before, after, user) {
+  if (key === 'workorders' && Array.isArray(after)) serverDeduct(after);
+  if (typeof onDataChange === 'function') onDataChange(key, before, after, user);
+}
+
+/* Recipe views are logged on the server: who opened which formulation, and when. */
+db.exec('CREATE TABLE IF NOT EXISTS recipe_views (at INTEGER, user_id TEXT, name TEXT, what TEXT)');
+app.post('/api/recipe-view', auth, (req, res) => {
+  if (!hasFeat(req.user, 'recipes')) return res.status(403).json({ error: 'No access' });
+  db.prepare('INSERT INTO recipe_views VALUES (?,?,?,?)').run(Date.now(), req.user.id, req.user.name, String(req.body.what || '').slice(0, 120));
+  res.json({ ok: true });
+});
+app.get('/api/recipe-views', auth, (req, res) => {
+  if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Super Admin only' });
+  res.json(db.prepare('SELECT * FROM recipe_views ORDER BY at DESC LIMIT 200').all());
 });
 
 /* Document numbers: each client reserves a small block so two people never get the same WO/SO/PO number. */
 db.exec('CREATE TABLE IF NOT EXISTS counters (prefix TEXT PRIMARY KEY, n INTEGER NOT NULL)');
-const START = { WO: 3100, SO: 2400, INQ: 500, PO: 7000, L: 1000, SMP: 300, INV: 9000 };
+const START = { WO: 3100, SO: 2400, INQ: 500, PO: 7000, L: 1000, SMP: 300, INV: 9000, SR: 100, CL: 1000 };
 // Always continues after the highest number already in the data too, so seeded or imported records never clash.
 const reserve = db.transaction((prefix, count) => {
   const row = db.prepare('SELECT n FROM counters WHERE prefix = ?').get(prefix);

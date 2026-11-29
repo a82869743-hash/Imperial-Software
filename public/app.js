@@ -22,15 +22,16 @@ function seed() {
       { id: 'PACK', name: 'Imperial Flexipack', short: 'Flexipack' },
       { id: 'BINC', name: 'Bhavin Incorporation', short: 'Bhavin Incorporation' }
     ],
-    roleFeats: { 'Production Head': ['approveWO', 'approvePO'], 'Marketing Head': ['auditTests'], Accounts: ['salary'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease'] },
+    roleFeats: { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] },
     roles: {
       'Super Admin': ['*'],
-      'Production Head': ['dashboard', 'approvals', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
-      'Marketing Head': ['dashboard', 'approvals', 'leads', 'inquiries', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
+      'Production Head': ['dashboard', 'approvals', 'sampling', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
+      'Marketing Head': ['dashboard', 'approvals', 'leads', 'inquiries', 'sampling', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
       'Accounts': ['dashboard', 'approvals', 'orders', 'payments', 'invoices', 'dispatch', 'procurement', 'attendance'],
       'HR': ['dashboard', 'approvals', 'attendance', 'training', 'team'],
-      'Sales Executive': ['dashboard', 'approvals', 'leads', 'inquiries', 'team', 'training', 'attendance'],
-      'Lab / R&D': ['dashboard', 'approvals', 'lab', 'inventory', 'attendance'],
+      'Sales Executive': ['dashboard', 'approvals', 'leads', 'inquiries', 'sampling', 'team', 'training', 'attendance'],
+      'Lab / R&D': ['dashboard', 'approvals', 'sampling', 'lab', 'inventory', 'attendance'],
+      'Sample Approver': ['dashboard', 'approvals', 'sampling', 'lab', 'products', 'leads', 'inquiries', 'attendance'],
       'Company Login': ['dashboard', 'approvals', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'attendance'],
       'Purchase & Store': ['dashboard', 'approvals', 'inventory', 'procurement', 'attendance']
     },
@@ -51,7 +52,8 @@ function seed() {
       { id: 'U14', name: 'Bhavin Inc Team', role: 'Company Login', salary: 0, divs: ['BINC'], feats: ['approveWO', 'approvePO'] },
       { id: 'U15', name: 'ICI Team', role: 'Company Login', salary: 0, divs: ['ICI'] },
       { id: 'U16', name: 'Daddy', role: 'Super Admin', salary: 0, allco: true, simple: true },
-      { id: 'U17', name: 'Kaka', role: 'Super Admin', salary: 0, allco: true, simple: true }
+      { id: 'U17', name: 'Kaka', role: 'Super Admin', salary: 0, allco: true, simple: true },
+      { id: 'U18', name: 'Chirag', role: 'Sample Approver', salary: 0 }
     ],
     products: [
       { id: 'P1', div: 'CHEM', name: 'Crude Oil Demulsifier', code: 'IMP-DM-210', alias: 'Surfactant Blend SB-210', unit: 'kg', price: 185, usd: 2.4, moq: 500, density: 0.96, haz: true, make: true },
@@ -109,6 +111,10 @@ function seed() {
     pos: [
       { id: 'PO-7001', div: 'CHEM', vendor: 'V2', code: 'RM-102', qty: 3000, unit: 'L', rate: 78, date: addDays(t, -10), status: 'Received' },
       { id: 'PO-7002', div: 'CHEM', vendor: 'V1', code: 'RM-101', qty: 2000, unit: 'kg', rate: 142, date: addDays(t, -30), status: 'Received' }
+    ],
+    sampleReqs: [
+      { id: 'SR-101', div: 'AGRO', client: 'GreenField Farms', phone: '+91 99099 77665', email: 'sunil@greenfield.in', productId: 'P4', qty: 2, unit: 'L', needBy: addDays(t, 4), address: 'Survey 112, Baramati, Pune 413102', purpose: 'Field trial on grapes', by: 'Jagruti', at: addDays(t, -1), status: 'Waiting approval', log: [{ s: 'Requested', by: 'Jagruti', at: addDays(t, -1) }] },
+      { id: 'SR-102', div: 'CHEM', client: 'Nile Oilfield Co', phone: '+20 100 555 8899', email: 'omar@nileoil.eg', productId: 'P1', qty: 5, unit: 'kg', needBy: addDays(t, 2), address: 'Plot 7, Industrial Zone, Suez', purpose: 'Bottle test before 20 MT order', by: 'Rohan', at: addDays(t, -3), status: 'Approved', formula: 'F-DM-210-07', approvedBy: 'Chirag', log: [{ s: 'Requested', by: 'Rohan', at: addDays(t, -3) }, { s: 'Approved', by: 'Chirag', at: addDays(t, -2) }] }
     ],
     formulations: [
       { batch: 'F-DM-210-07', div: 'CHEM', productId: 'P1', client: 'Gulf Petro Services', version: 'Combination 2 of 4', date: addDays(t, -380), approved: true,
@@ -173,7 +179,7 @@ function seed() {
 // Shared data is stored per key on the server. Each save sends only the keys that changed;
 // if someone else changed the same key meanwhile, their version is merged item by item with ours.
 const OBJ_KEYS = ['roleFeats', 'divModules', 'workflows', 'templates', 'settings', 'roleView', 'market', 'internPlans'];
-const SHARED = ['roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
+const SHARED = ['sampleReqs', 'roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
   'formulations', 'samples', 'machines', 'tasks', 'activity', 'attendance', 'leaves', 'holidays', 'modules', 'tests', 'results', 'countries', 'notifs', 'log'];
 let S, VER = {}, SYNCED = {}, saveTimer = null, flushing = false;
 
@@ -328,9 +334,13 @@ const FEATURES = [
   ['qaRelease', 'Release quarantined stock lots', 'lab'],
   ['approveLeave', 'Approve leave', 'attendance'],
   ['auditTests', 'Audit test results', 'training'],
-  ['salary', 'See salaries', 'attendance']
+  ['salary', 'See salaries', 'attendance'],
+  ['approveSample', 'Approve sample requests', 'sampling'],
+  ['recipes', 'See formulation recipes (logged)', 'lab'],
+  ['codes', 'See internal product codes', 'products'],
+  ['export', 'Export to Excel', 'clients']
 ];
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO'], 'Marketing Head': ['auditTests'], Accounts: ['salary'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const tplFeats = role => (S.roleFeats || {})[role] ?? DEFAULT_FEATS[role] ?? [];
 const pagesOf = u => u.role === 'Super Admin' ? ['*'] : u.mods || S.roles[u.role] || [];
 const featsOf = u => u.role === 'Super Admin' ? ['*'] : u.feats || tplFeats(u.role);
@@ -369,7 +379,7 @@ const val = id => { const e = document.getElementById(id); return e ? (e.type ==
 /* ---------- Navigation ---------- */
 const NAV = [
   ['Overview', [['dashboard', 'layout-dashboard', 'Dashboard']]],
-  ['Sales & CRM', [['leads', 'target', 'Leads'], ['inquiries', 'mail', 'Inquiries'], ['products', 'flask-conical', 'Products & Pricing'], ['orders', 'file-text', 'Sales Orders / PO'], ['payments', 'wallet', 'Payments']]],
+  ['Sales & CRM', [['leads', 'target', 'Leads'], ['inquiries', 'mail', 'Inquiries'], ['sampling', 'test-tubes', 'Sample Requests'], ['products', 'flask-conical', 'Products & Pricing'], ['orders', 'file-text', 'Sales Orders / PO'], ['payments', 'wallet', 'Payments']]],
   ['Operations', [['workorders', 'factory', 'Work Orders'], ['inventory', 'package', 'Inventory'], ['procurement', 'shopping-cart', 'Procurement & Vendors'], ['lab', 'microscope', 'Lab / R&D'], ['dispatch', 'truck', 'Dispatch & Invoice'], ['machines', 'settings', 'Machines']]],
   ['People', [['team', 'calendar-days', 'Team & Planner'], ['attendance', 'clock', 'Attendance & HR'], ['training', 'graduation-cap', 'Training & Tests']]],
   ['Insights & Admin', [['market', 'globe', 'Market Intel'], ['admin', 'shield-check', 'Admin & Roles']]]
@@ -509,7 +519,7 @@ function inquiryForm(pre = {}) {
 }
 function matchProduct(text) {
   const t = text.toLowerCase();
-  return S.products.find(p => p.make && (t.includes(p.name.toLowerCase()) || t.includes(p.code.toLowerCase()) || p.name.toLowerCase().split(' ').filter(w => w.length > 4).every(w => t.includes(w))));
+  return S.products.find(p => p.make && (t.includes(p.name.toLowerCase()) || (p.code && t.includes(p.code.toLowerCase())) || p.name.toLowerCase().split(' ').filter(w => w.length > 4).every(w => t.includes(w))));
 }
 function saveInquiry() {
   const p = matchProduct(val('qt'));
@@ -520,8 +530,8 @@ function mailFor(q) {
   const p = prod(q.productId), exp = q.country !== 'India';
   if (q.productId) return {
     subject: `Quotation: ${p.name} | Imperial`,
-    body: `Dear ${q.company} team,\n\nThank you for your inquiry. We manufacture ${p.name} (${p.code}).\n\n• Price: ${exp ? '$' + p.usd + ' / ' + p.unit + ' (FOB Mundra)' : inr(p.price) + ' / ' + p.unit + ' + GST (Ex-works)'}\n• MOQ: ${p.moq} ${p.unit}\n• Packing: 200 L HDPE drums / 1 KL IBC\n• Lead time: 10–12 working days after PO and advance\n• Classification: ${p.haz ? 'HAZARDOUS (UN-classified, shipped with HAZ labels)' : 'Non-hazardous'}\n\nPlease find attached the quotation, terms & conditions and technical datasheet.\n\nWant to talk? Click below and our team will call you back.\n[ Schedule a call ]   [ WhatsApp us ]\n\nRegards,\nSales Team, Imperial`,
-    att: ['Quotation.pdf', 'Terms_and_Conditions.pdf', `TDS_${p.code}.pdf`, ...(p.haz ? ['MSDS.pdf'] : [])]
+    body: `Dear ${q.company} team,\n\nThank you for your inquiry. We manufacture ${p.name}.\n\n• Price: ${exp ? '$' + p.usd + ' / ' + p.unit + ' (FOB Mundra)' : inr(p.price) + ' / ' + p.unit + ' + GST (Ex-works)'}\n• MOQ: ${p.moq} ${p.unit}\n• Packing: 200 L HDPE drums / 1 KL IBC\n• Lead time: 10–12 working days after PO and advance\n• Classification: ${p.haz ? 'HAZARDOUS (UN-classified, shipped with HAZ labels)' : 'Non-hazardous'}\n\nPlease find attached the quotation, terms & conditions and technical datasheet.\n\nWant to talk? Click below and our team will call you back.\n[ Schedule a call ]   [ WhatsApp us ]\n\nRegards,\nSales Team, Imperial`,
+    att: ['Quotation.pdf', 'Terms_and_Conditions.pdf', `TDS_${p.name.replace(/\W+/g, '_')}.pdf`, ...(p.haz ? ['MSDS.pdf'] : [])]
   };
   return {
     subject: 'Introduction: Imperial Group',
@@ -544,7 +554,7 @@ function sendSim(id, ch) {
 /* Products */
 PAGES.products = () => `<div class="toolbar"><button class="btn p" onclick="productForm()">+ Add product</button><div class="sp"></div></div>
   <div class="tw"><table class="tbl"><tr><th>Code</th><th>Product</th><th>Division</th><th>Export name (same serial)</th><th>Unit</th><th>Price ₹</th><th>Price $</th><th>MOQ</th><th>Density</th><th>HAZ</th></tr>
-  ${S.products.filter(inDiv).map(p => `<tr><td>${p.code}</td><td><b>${esc(p.name)}</b></td><td>${divName(p.div)}</td><td><input value="${esc(p.alias)}" placeholder="—" onchange="setP('${p.id}','alias',this.value)"></td><td>${p.unit}</td>
+  ${S.products.filter(inDiv).map(p => `<tr><td>${p.code ? esc(p.code) : '<span class="muted">Hidden</span>'}</td><td><b>${esc(p.name)}</b></td><td>${divName(p.div)}</td><td><input value="${esc(p.alias)}" placeholder="—" onchange="setP('${p.id}','alias',this.value)"></td><td>${p.unit}</td>
   <td><input type="number" style="width:90px" value="${p.price}" onchange="setP('${p.id}','price',+this.value)"></td><td><input type="number" step="0.1" style="width:70px" value="${p.usd}" onchange="setP('${p.id}','usd',+this.value)"></td>
   <td><input type="number" style="width:90px" value="${p.moq}" onchange="setP('${p.id}','moq',+this.value)"></td><td>${p.density}</td>
   <td><input type="checkbox" ${p.haz ? 'checked' : ''} onchange="setP('${p.id}','haz',this.checked)"></td></tr>`).join('')}</table></div>`;
@@ -693,8 +703,8 @@ function woDetail(w) {
     const f = S.formulations.find(x => x.batch === w.formula);
     const qKg = convert(w.qty, w.unit, 'kg', p.density);
     body = `<div class="row" style="margin-bottom:12px"><label class="muted small">Formulation / batch</label><select onchange="setW('${w.id}','formula',this.value)"><option value="">Select…</option>${S.formulations.filter(f => f.productId === w.productId).map(f => `<option ${f.batch === w.formula ? 'selected' : ''} value="${f.batch}">${f.batch} · ${f.version}${f.approved ? ' (approved)' : ''}</option>`).join('')}</select><a class="btn sm" href="#lab">Open Lab</a></div>
-    ${f ? `<div class="tw"><table class="tbl"><tr><th>RM code</th><th>%</th><th>Required</th><th>In stock</th><th>On order</th><th>Status</th></tr>
-    ${f.items.map(it => { const r = rm(it.code); const need = convert(qKg * it.pct / 100, 'kg', r.unit, 1); const ok = r.qty >= need;
+    ${f ? `<div class="tw secret" data-recipe="${esc(f.batch)}"><table class="tbl"><tr><th>RM code</th><th>%</th><th>Required</th><th>In stock</th><th>On order</th><th>Status</th></tr>
+    ${(f.items || []).map(it => { const r = rm(it.code); const need = convert(qKg * it.pct / 100, 'kg', r.unit, 1); const ok = r.qty >= need;
       const onOrd = S.pos.filter(x => x.code === it.code && ['Ordered', 'Awaiting approval'].includes(x.status)).reduce((a, x) => a + x.qty, 0), toBuy = Math.max(0, Math.ceil(need - r.qty - onOrd));
       return `<tr><td><b>${it.code}</b></td><td>${it.pct}%</td><td class="num">${need.toFixed(0)} ${r.unit}</td><td class="num">${r.qty} ${r.unit}</td><td class="num">${onOrd ? onOrd + ' ' + r.unit : '–'}</td><td>${ok ? (r.qty - need < r.min ? '<span class="pill amber">OK, will go below min</span>' : '<span class="pill green">Available</span>') : (toBuy ? `<span class="pill red">Buy ${toBuy} ${r.unit}</span> <button class="btn sm" onclick="quickPO('${it.code}',${Math.ceil(toBuy + r.min)})">Raise PO</button>` : '<span class="pill amber">Short, covered by open PO</span>')}</td></tr>`; }).join('')}</table></div>` : '<div class="alert warn">No formulation linked.</div>'}`;
   }
@@ -749,7 +759,8 @@ function nextStage(id) {
   w.stageLog.push({ s: w.stage, by, at: today() });
   if (st.kind === 'stock') { // auto-deduct raw materials
     const f = S.formulations.find(x => x.batch === w.formula), p = prod(w.productId);
-    if (f) f.items.forEach(it => { const r = rm(it.code); if (r.qty !== undefined) r.qty = Math.max(0, Math.round(r.qty - convert(w.qty, w.unit, 'kg', p.density) * it.pct / 100)); });
+    if (!hasFeat('recipes')) w.deductPending = true; // the server deducts using the recipe this login cannot see
+    else if (f) (f.items || []).forEach(it => { const r = rm(it.code); if (r.qty !== undefined) r.qty = Math.max(0, Math.round(r.qty - convert(w.qty, w.unit, 'kg', p.density) * it.pct / 100)); });
     const lows = lowStock(); if (lows.length) toast('Stock deducted. ' + lows.length + ' material(s) now below minimum');
   }
   w.stage = Math.min(lastStage(w), w.stage + 1);
@@ -860,7 +871,7 @@ PAGES.lab = () => {
     <div class="alert info" style="margin-top:10px">Example: a client approved <b>combination 2 of 4</b> a year ago and now sends a PO for it. Search “Gulf” to find the exact raw-material lots and percentages.</div></div></div>
   <div class="card" style="margin-top:16px"><h3>Formulations (input raw-material codes → output batch / serial)<span class="sp"></span><button class="btn sm p" onclick="formForm()">+ New formulation</button></h3>
   ${hits.map(f => `<div class="card" style="margin-bottom:10px;box-shadow:none"><div class="row"><b>${f.batch}</b><span class="muted">${prod(f.productId).name}${prod(f.productId).alias ? ' / export: ' + prod(f.productId).alias : ''}</span><span class="pill">${f.version}</span>${f.approved ? '<span class="pill green">Client approved</span>' : '<span class="pill grey">Trial</span>'}<span class="sp" style="flex:1"></span><span class="muted small">${esc(f.client)} · ${f.date}</span></div>
-    <div class="tw" style="margin-top:8px"><table class="tbl"><tr><th>RM code</th><th>%</th><th>Lot / serial used</th></tr>${f.items.map(i => `<tr><td><b>${i.code}</b></td><td>${i.pct}%</td><td>${i.lot}</td></tr>`).join('')}</table></div>
+    <div class="tw secret" data-recipe="${esc(f.batch)}" style="margin-top:8px"><table class="tbl"><tr><th>RM code</th><th>%</th><th>Lot / serial used</th></tr>${(f.items || []).map(i => `<tr><td><b>${i.code}</b></td><td>${i.pct}%</td><td>${i.lot}</td></tr>`).join('')}</table></div>
     ${f.notes ? `<div class="muted small" style="margin-top:6px"><i data-lucide="file-text"></i> ${esc(f.notes)}</div>` : ''}
     <div class="small" style="margin-top:6px">Used in: ${S.workorders.filter(w => w.formula === f.batch).map(w => `<a href="#workorders/${w.id}">${w.id}</a>`).join(', ') || '—'}</div></div>`).join('') || '<span class="muted">No match</span>'}</div>`;
 };
@@ -878,7 +889,7 @@ function saveForm() {
   const items = [0, 1, 2, 3].filter(i => val('fc' + i)).map(i => ({ code: val('fc' + i), pct: +val('fp' + i), lot: rm(val('fc' + i)).serial }));
   if (items.reduce((a, b) => a + b.pct, 0) !== 100) return toast('Percentages must add up to 100');
   const p = prod(val('fpr')), n = S.formulations.filter(f => f.productId === p.id).length + 1;
-  const batch = `F-${p.code.split('-').slice(1).join('-')}-${String(n).padStart(2, '0')}`;
+  const batch = `F-${(p.code || p.id).split('-').slice(1).join('-') || p.id}-${String(n).padStart(2, '0')}`;
   S.formulations.unshift({ batch, div: p.div, productId: p.id, client: val('fcl'), version: val('fv'), date: today(), approved: false, items, notes: val('fn') + ' · by ' + val('fby') });
   closeModal(); toast('Batch ' + batch + ' allotted'); rerender();
 }

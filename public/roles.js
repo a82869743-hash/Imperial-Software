@@ -10,7 +10,8 @@ const approverOf = div => packCo(div) ? `Bhavin Sir (${coShort(div)})` : 'Nirav 
 /* ---------- Roles added by this update (added once to an existing system by the main login) ---------- */
 const NEW_ROLES = {
   'Company Login': ['dashboard', 'approvals', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'attendance'],
-  'Purchase & Store': ['dashboard', 'approvals', 'inventory', 'procurement', 'attendance']
+  'Purchase & Store': ['dashboard', 'approvals', 'inventory', 'procurement', 'attendance'],
+  'Sample Approver': ['dashboard', 'approvals', 'sampling', 'lab', 'products', 'leads', 'inquiries', 'attendance']
 };
 function migrateRoles() {
   if (!isMain() || !S.roles) return;
@@ -18,6 +19,12 @@ function migrateRoles() {
   Object.entries(NEW_ROLES).forEach(([r, pages]) => { if (!S.roles[r]) { S.roles[r] = pages; changed = true; } });
   Object.keys(S.roles).forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('*') && !p.includes('approvals')) { p.splice(1, 0, 'approvals'); changed = true; } });
   if (!S.roleFeats) { S.roleFeats = { ...DEFAULT_FEATS }; changed = true; }
+  // Round 2: sample requests module and the new features reach the existing teams once.
+  if (S.settings && !S.settings.mig3) {
+    ['Marketing Head', 'Sales Executive', 'Production Head', 'Lab / R&D'].forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('sampling')) p.splice(2, 0, 'sampling'); });
+    Object.entries(DEFAULT_FEATS).forEach(([r, f]) => { const cur = S.roleFeats[r]; S.roleFeats[r] = cur ? [...new Set([...cur, ...f.filter(x => ['recipes', 'codes', 'export', 'approveSample'].includes(x))])] : f; });
+    S.settings.mig3 = 1; changed = true;
+  }
   if (changed) save();
 }
 
@@ -127,7 +134,7 @@ function shortages() {
   S.workorders.filter(inDiv).filter(w => w.stage < lastStage(w) && !(flowOf(w).findIndex(x => x.kind === 'stock') > -1 && flowOf(w).findIndex(x => x.kind === 'stock') < w.stage)).forEach(w => {
     const f = S.formulations.find(x => x.batch === w.formula); if (!f) return;
     const p = prod(w.productId), qKg = w.unit === 'kg' ? w.qty : convert(w.qty, w.unit, 'kg', p.density || 1);
-    f.items.forEach(it => { const r = rm(it.code); const q = convert(qKg * it.pct / 100, 'kg', r.unit || 'kg', 1); need[it.code] = (need[it.code] || 0) + q; });
+    (f.items || []).forEach(it => { const r = rm(it.code); const q = convert(qKg * it.pct / 100, 'kg', r.unit || 'kg', 1); need[it.code] = (need[it.code] || 0) + q; });
   });
   return Object.entries(need).map(([code, q]) => {
     const r = rm(code), ordered = S.pos.filter(p => p.code === code && ['Ordered', 'Awaiting approval'].includes(p.status)).reduce((a, p) => a + p.qty, 0);

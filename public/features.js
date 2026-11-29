@@ -259,7 +259,7 @@ nextStage = function (id) {
   const w = S.workorders.find(x => x.id === id), st = flowOf(w)[w.stage] || {};
   if (st.kind === 'stock') {
     const f = S.formulations.find(x => x.batch === w.formula), p = prod(w.productId);
-    if (f) w.lotsUsed = f.items.map(it => ({ code: it.code, lot: rm(it.code).serial, qty: Math.round(convert(w.qty, w.unit, 'kg', p.density) * it.pct / 100) }));
+    if (f && f.items) w.lotsUsed = f.items.map(it => ({ code: it.code, lot: rm(it.code).serial, qty: Math.round(convert(w.qty, w.unit, 'kg', p.density) * it.pct / 100) }));
     w.batchNo = w.batchNo || (w.formula || 'B') + '/' + w.id;
   }
   _nextStage(id);
@@ -270,7 +270,7 @@ function traceResult(q) {
   const Q = q.toLowerCase();
   const back = S.workorders.filter(w => [w.id, w.batchNo, w.formula, w.order].some(x => (x || '').toLowerCase() === Q));
   const fwd = S.workorders.filter(w => (w.lotsUsed || []).some(l => l.lot.toLowerCase() === Q || l.code.toLowerCase() === Q))
-    .concat(S.formulations.filter(f => f.items.some(i => i.lot.toLowerCase() === Q)).map(f => ({ formulaOnly: f })));
+    .concat(S.formulations.filter(f => (f.items || []).some(i => (i.lot || '').toLowerCase() === Q)).map(f => ({ formulaOnly: f })));
   if (!back.length && !fwd.length) return '<div class="alert warn">Nothing found for this number.</div>';
   return `${back.map(w => `<div class="trace"><div class="trace-col"><span class="muted small">Raw material lots</span>${(w.lotsUsed || (S.formulations.find(f => f.batch === w.formula)?.items || [])).map(l => `<div class="trace-node">${esc(l.code)} · ${esc(l.lot)}${l.qty ? ` · ${l.qty} kg` : ''}</div>`).join('') || '<div class="muted small">Not produced yet</div>'}</div>
       <i data-lucide="arrow-right" class="trace-arrow"></i><div class="trace-col"><span class="muted small">Batch</span><div class="trace-node main">${esc(w.batchNo || w.formula || w.id)}<div class="small muted">${esc(prod(w.productId).name)}</div></div></div>
