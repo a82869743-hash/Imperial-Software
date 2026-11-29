@@ -37,23 +37,23 @@ function seed() {
     },
     users: [
       { id: 'U1', name: 'Admin', role: 'Super Admin', salary: 0 },
-      { id: 'U2', name: 'Nirav', role: 'Production Head', salary: 85000, divs: ['CHEM', 'AGRO', 'SPC'] },
-      { id: 'U3', name: 'Jagruti', role: 'Marketing Head', salary: 85000 },
-      { id: 'U4', name: 'Rohan Shah', role: 'Sales Executive', salary: 28000 },
-      { id: 'U5', name: 'Priya Mehta', role: 'Sales Executive', salary: 26000, intern: true, joined: addDays(t, -40) },
-      { id: 'U6', name: 'Kunal Desai', role: 'Lab / R&D', salary: 42000 },
-      { id: 'U7', name: 'Hetal Joshi', role: 'HR', salary: 38000 },
-      { id: 'U8', name: 'Mahesh Patel', role: 'Accounts', salary: 40000 },
-      { id: 'U9', name: 'Vikram Rao', role: 'Purchase & Store', salary: 30000 },
+      { id: 'U2', phone: '+91 9000000002', name: 'Nirav', role: 'Production Head', salary: 85000, divs: ['CHEM', 'AGRO', 'SPC'] },
+      { id: 'U3', phone: '+91 9000000003', name: 'Jagruti', role: 'Marketing Head', salary: 85000 },
+      { id: 'U4', phone: '+91 9000000004', name: 'Rohan Shah', role: 'Sales Executive', salary: 28000 },
+      { id: 'U5', phone: '+91 9000000005', name: 'Priya Mehta', role: 'Sales Executive', salary: 26000, intern: true, joined: addDays(t, -40) },
+      { id: 'U6', phone: '+91 9000000006', name: 'Kunal Desai', role: 'Lab / R&D', salary: 42000 },
+      { id: 'U7', phone: '+91 9000000007', name: 'Hetal Joshi', role: 'HR', salary: 38000 },
+      { id: 'U8', phone: '+91 9000000008', name: 'Mahesh Patel', role: 'Accounts', salary: 40000 },
+      { id: 'U9', phone: '+91 9000000009', name: 'Vikram Rao', role: 'Purchase & Store', salary: 30000 },
       { id: 'U10', name: 'Chem Team', role: 'Company Login', salary: 0, divs: ['CHEM'] },
       { id: 'U11', name: 'Agro Team', role: 'Company Login', salary: 0, divs: ['AGRO'] },
       { id: 'U12', name: 'Spc Team', role: 'Company Login', salary: 0, divs: ['SPC'] },
       { id: 'U13', name: 'Flexipack Team', role: 'Company Login', salary: 0, divs: ['PACK'], feats: ['approveWO', 'approvePO'] },
       { id: 'U14', name: 'Bhavin Inc Team', role: 'Company Login', salary: 0, divs: ['BINC'], feats: ['approveWO', 'approvePO'] },
       { id: 'U15', name: 'ICI Team', role: 'Company Login', salary: 0, divs: ['ICI'] },
-      { id: 'U16', name: 'Daddy', role: 'Super Admin', salary: 0, allco: true, simple: true },
-      { id: 'U17', name: 'Kaka', role: 'Super Admin', salary: 0, allco: true, simple: true },
-      { id: 'U18', name: 'Chirag', role: 'Sample Approver', salary: 0 }
+      { id: 'U16', phone: '+91 9000000016', name: 'Daddy', role: 'Super Admin', salary: 0, allco: true, simple: true, lang: 'gu' },
+      { id: 'U17', phone: '+91 9000000017', name: 'Kaka', role: 'Super Admin', salary: 0, allco: true, simple: true, lang: 'gu' },
+      { id: 'U18', phone: '+91 9000000018', name: 'Chirag', role: 'Sample Approver', salary: 0 }
     ],
     products: [
       { id: 'P1', div: 'CHEM', name: 'Crude Oil Demulsifier', code: 'IMP-DM-210', alias: 'Surfactant Blend SB-210', unit: 'kg', price: 185, usd: 2.4, moq: 500, density: 0.96, haz: true, make: true },
@@ -646,7 +646,7 @@ PAGES.payments = () => {
 };
 function setPay(id, s) {
   const p = S.payments.find(x => x.id === id); p.status = s; p.paidOn = s === 'Received' ? today() : undefined;
-  if (s === 'Received') { const o = S.orders.find(x => x.id === p.order); if (o && o.status === 'Awaiting payment') o.status = 'Payment received'; notifyRole('Production Head', `Payment received for ${p.order}. Work order can be approved.`); }
+  if (s === 'Received') { const o = S.orders.find(x => x.id === p.order); if (o && o.status === 'Awaiting payment') o.status = 'Payment received'; }
   logA(`Payment ${p.label} of ${p.order} → ${s}`); toast('Payment updated'); rerender();
 }
 function remind(id) { const p = S.payments.find(x => x.id === id); p.reminders++; toast(`Reminder sent to ${p.client} on mail + WhatsApp (simulated)`); rerender(); }
@@ -975,7 +975,7 @@ function checkIn() { locate(g => { S.attendance.push({ user: S.user, date: today
 function checkOut() { const a = S.attendance.find(a => a.user === S.user && a.date === today()); a.out = hhmm(); toast('Checked out'); rerender(); }
 function leaveForm() {
   modal('Apply for leave', `<div class="form"><label>From<input id="lf" type="date" value="${today()}"></label><label>To<input id="lt" type="date" value="${today()}"></label><label class="full">Reason<input id="lr"></label></div>`,
-    `<button class="btn p" onclick="(()=>{S.leaves.unshift({id:uid('LV'),user:S.user,from:val('lf'),to:val('lt'),reason:val('lr'),status:'Pending'});notifyRole('HR',me().name+' applied for leave');closeModal();rerender()})()">Submit to HR</button>`);
+    `<button class="btn p" onclick="(()=>{S.leaves.unshift({id:uid('LV'),user:S.user,from:val('lf'),to:val('lt'),reason:val('lr'),status:'Pending'});closeModal();rerender()})()">Submit to HR</button>`);
 }
 
 /* Training */

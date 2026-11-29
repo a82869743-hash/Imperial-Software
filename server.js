@@ -24,7 +24,7 @@ if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = 'divs'").
 // Per-login access: username to sign in with, modules (JSON list, null = team template), features (JSON list, null = team template),
 // and whether the login may see all its companies combined.
 const addCol = (c, def) => { if (!db.prepare("SELECT 1 FROM pragma_table_info('users') WHERE name = ?").get(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${def}`); };
-addCol('username', 'TEXT'); addCol('mods', 'TEXT'); addCol('feats', 'TEXT'); addCol('allco', 'INTEGER DEFAULT 0'); addCol('simple', 'INTEGER DEFAULT 0'); // simple = owner view (big numbers only)
+addCol('username', 'TEXT'); addCol('mods', 'TEXT'); addCol('feats', 'TEXT'); addCol('allco', 'INTEGER DEFAULT 0'); addCol('simple', 'INTEGER DEFAULT 0'); addCol('lang', "TEXT DEFAULT 'en'"); // simple = owner view (big numbers only)
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)');
 db.exec("UPDATE users SET allco = 1 WHERE role = 'Super Admin' AND allco = 0 AND mods IS NULL AND feats IS NULL AND username IS NULL");
 // Bhavin Sir's company logins approve their own work orders and POs (Flexipack flow).
@@ -149,7 +149,7 @@ function restoreSecret(user, key, incoming, current) {
 }
 const scoped = (user, key, value) => stripSecret(user, key, scopeValue(user, key, value));
 const seesSalary = u => hasFeat(u, 'salary');
-const publicUser = (u, viewer) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, divs: userDivs(u), username: u.username || '', mods: u.mods ? parseList(u.mods) : null, feats: u.feats ? parseList(u.feats) : null, allco: !!u.allco, simple: !!u.simple, intern: !!u.intern, joined: u.joined, active: !!u.active, ...(seesSalary(viewer) || viewer.id === u.id ? { salary: u.salary } : {}) });
+const publicUser = (u, viewer) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, divs: userDivs(u), username: u.username || '', mods: u.mods ? parseList(u.mods) : null, feats: u.feats ? parseList(u.feats) : null, allco: !!u.allco, simple: !!u.simple, lang: u.lang || 'en', intern: !!u.intern, joined: u.joined, active: !!u.active, ...(seesSalary(viewer) || viewer.id === u.id ? { salary: u.salary } : {}) });
 const adminOnly = (req, res, next) => req.user.role === 'Super Admin' ? next() : res.status(403).json({ error: 'Super Admin only' });
 
 /* ---------- App ---------- */
@@ -160,7 +160,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '15mb' }));
 const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:",
-  "media-src 'self' blob:", "connect-src 'self'", "frame-src https://www.youtube-nocookie.com", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'"].join('; ');
+  "media-src 'self' blob:", "connect-src 'self' https://cdnjs.cloudflare.com", "worker-src 'self'", "manifest-src 'self'", "frame-src https://www.youtube-nocookie.com", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'"].join('; ');
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff'); res.set('Referrer-Policy', 'same-origin'); res.set('X-Frame-Options', 'SAMEORIGIN');
   res.set('Content-Security-Policy', CSP);
@@ -181,22 +181,30 @@ function newDeviceCheck(u, req) {
   if (!first && (hasFeat(u, 'recipes') || hasFeat(u, 'approveSample')) && u.role !== 'Super Admin')
     addNotifs(db.prepare("SELECT id FROM users WHERE role = 'Super Admin' AND active = 1 AND simple = 0").all().map(a => ({ to: a.id, text: `Security: ${u.name} signed in from a new phone or computer. This login can see formulation recipes.` })));
 }
+// Sign in with a username, mobile number or email.
+function findLogin(raw) {
+  const id = String(raw || '').trim(); if (!id) return null;
+  return id.includes('@') ? db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(normEmail(id))
+    : /^[\d+\s()-]+$/.test(id) ? db.prepare('SELECT * FROM users WHERE phone = ? AND active = 1').get(normPhone(id))
+    : db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(normUser(id));
+}
+function startSession(req, res, u) {
+  newDeviceCheck(u, req);
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  res.set('Set-Cookie', `sid=${newSession(u.id)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
+}
 const attempts = new Map();
 app.post('/api/login', (req, res) => {
   const ip = req.ip, a = attempts.get(ip) || { n: 0, t: Date.now() };
   if (Date.now() - a.t > 15 * 60e3) { a.n = 0; a.t = Date.now(); }
   if (a.n >= 10) return res.status(429).json({ error: 'Too many attempts. Try again in 15 minutes.' });
-  const id = String(req.body.login || '').trim();
-  const u = id.includes('@') ? db.prepare('SELECT * FROM users WHERE email = ? AND active = 1').get(normEmail(id))
-    : /^[\d+\s()-]+$/.test(id) ? db.prepare('SELECT * FROM users WHERE phone = ? AND active = 1').get(normPhone(id))
-    : db.prepare('SELECT * FROM users WHERE username = ? AND active = 1').get(normUser(id));
+  const u = findLogin(req.body.login);
   if (!u || !checkPass(String(req.body.password || ''), u.pass)) { a.n++; attempts.set(ip, a); return res.status(401).json({ error: 'Wrong username, mobile or password' }); }
   attempts.delete(ip);
-  newDeviceCheck(u, req);
-  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
-  res.set('Set-Cookie', `sid=${newSession(u.id)}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure ? '; Secure' : ''}`);
+  startSession(req, res, u);
   res.json({ ok: true });
 });
+app.post('/api/me/lang', auth, (req, res) => { if (!['en', 'hi', 'gu'].includes(req.body.lang)) return res.status(400).json({ error: 'Unknown language' }); db.prepare('UPDATE users SET lang = ? WHERE id = ?').run(req.body.lang, req.user.id); res.json({ ok: true }); });
 app.post('/api/logout', auth, (req, res) => { db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token); res.set('Set-Cookie', 'sid=; Path=/; Max-Age=0'); res.json({ ok: true }); });
 app.post('/api/password', auth, (req, res) => {
   const { current, next } = req.body;
@@ -260,6 +268,7 @@ function serverDeduct(wos) {
   });
   putKV('inventory', inv); putKV('workorders', all);
 }
+let onDataChange = null;
 function afterSave(key, before, after, user) {
   if (key === 'workorders' && Array.isArray(after)) serverDeduct(after);
   if (typeof onDataChange === 'function') onDataChange(key, before, after, user);
@@ -334,6 +343,7 @@ app.post('/api/users', auth, adminOnly, (req, res) => {
   const divs = Array.isArray(b.divs) ? b.divs.join(',') : String(b.divs || '');
   try { db.prepare('INSERT INTO users (id,name,email,phone,username,role,pass,salary,intern,joined,divs,mods,feats,allco,simple) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id, b.name, email, phone, username, b.role, hashPass(b.password), +b.salary || 0, b.intern ? 1 : 0, b.joined || new Date().toISOString().slice(0, 10), divs, jsonList(b.mods), jsonList(b.feats), b.allco ? 1 : 0, b.simple ? 1 : 0); }
   catch (e) { return res.status(400).json({ error: 'That username, email or mobile is already used' }); }
+  if (['en', 'hi', 'gu'].includes(b.lang)) db.prepare('UPDATE users SET lang = ? WHERE id = ?').run(b.lang, id);
   res.json({ id });
 });
 app.patch('/api/users/:id', auth, adminOnly, (req, res) => {
@@ -351,6 +361,7 @@ app.patch('/api/users/:id', auth, adminOnly, (req, res) => {
   if (b.feats !== undefined) db.prepare('UPDATE users SET feats = ? WHERE id = ?').run(jsonList(b.feats), u.id);
   if (b.allco !== undefined) db.prepare('UPDATE users SET allco = ? WHERE id = ?').run(b.allco ? 1 : 0, u.id);
   if (b.simple !== undefined) db.prepare('UPDATE users SET simple = ? WHERE id = ?').run(b.simple ? 1 : 0, u.id);
+  if (['en', 'hi', 'gu'].includes(b.lang)) db.prepare('UPDATE users SET lang = ? WHERE id = ?').run(b.lang, u.id);
   if (b.divs !== undefined) {
     if (u.id === req.user.id && (Array.isArray(b.divs) ? b.divs.length : b.divs)) return res.status(400).json({ error: 'The main login must keep access to every company' });
     db.prepare('UPDATE users SET divs = ? WHERE id = ?').run(Array.isArray(b.divs) ? b.divs.join(',') : String(b.divs || ''), u.id);
@@ -366,12 +377,14 @@ app.patch('/api/users/:id', auth, adminOnly, (req, res) => {
 
 // Demo staff for the "Load demo data" option. Only works while the database has no shared data yet.
 const DEMO_PASSWORD = process.env.DEMO_PASSWORD || 'imperial-demo';
+const QUIET = { until: 0 }; // no alerts while demo data is being loaded
 app.post('/api/demo-users', auth, adminOnly, (req, res) => {
   const orders = db.prepare("SELECT value FROM kv WHERE key = 'orders'").get();
   if ((orders && JSON.parse(orders.value).length) || db.prepare('SELECT COUNT(*) n FROM users').get().n > 1) return res.status(400).json({ error: 'Demo data can only be loaded into an empty system' });
-  const ins = db.prepare('INSERT OR IGNORE INTO users (id,name,email,username,role,pass,salary,intern,joined,divs,feats,allco,simple) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  const ins = db.prepare('INSERT OR IGNORE INTO users (id,name,email,username,role,pass,salary,intern,joined,divs,feats,allco,simple,phone,lang) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   const hash = hashPass(DEMO_PASSWORD);
-  (req.body.users || []).forEach(u => { const n = u.name.split(' ')[0].toLowerCase(); ins.run(u.id, u.name, n + '@imperial.demo', n, u.role, hash, +u.salary || 0, u.intern ? 1 : 0, u.joined || null, (u.divs || []).join(','), jsonList(u.feats), u.allco ? 1 : 0, u.simple ? 1 : 0); });
+  QUIET.until = Date.now() + 30e3;
+  (req.body.users || []).forEach(u => { const n = u.name.split(' ')[0].toLowerCase(); ins.run(u.id, u.name, n + '@imperial.demo', n, u.role, hash, +u.salary || 0, u.intern ? 1 : 0, u.joined || null, (u.divs || []).join(','), jsonList(u.feats), u.allco ? 1 : 0, u.simple ? 1 : 0, normPhone(u.phone), u.lang || 'en'); });
   res.json({ ok: true, password: DEMO_PASSWORD });
 });
 
@@ -445,6 +458,11 @@ async function backupNow() {
   } catch (e) { console.error('Backup failed:', e.message); }
 }
 if (process.env.BACKUPS !== 'off') { setTimeout(backupNow, 60e3).unref(); setInterval(backupNow, 6 * 3600e3).unref(); }
+
+/* Alerts, phone notifications, WhatsApp and client messages (messaging.js). */
+const { T } = require('./messages');
+const MSG = require('./messaging')({ app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET });
+onDataChange = MSG.onDataChange;
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 // Clean shutdown so the database is closed properly on restarts and deploys.

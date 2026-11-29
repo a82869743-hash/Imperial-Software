@@ -339,7 +339,7 @@ function machineReminders() {
     const nd = addDays(m.last, m.every), key = m.id + nd;
     if (nd <= addDays(today(), m.remind ?? 7) && !sent[key]) {
       const last = m.log[m.log.length - 1];
-      notifyRole('Production Head', `${m.name} service due ${nd}. Expected ${inr(m.avgCost)}${last ? ', last time ' + inr(last.c) : ''}.`);
+      if (0) notifyRole('Production Head', `${m.name} service due ${nd}. Expected ${inr(m.avgCost)}${last ? ', last time ' + inr(last.c) : ''}.`);
       S.settings = S.settings || {}; S.settings.mreminded = { ...sent, [key]: 1 };
     }
   });

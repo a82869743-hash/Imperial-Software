@@ -7,11 +7,14 @@ const srTone = s => ({ 'Waiting approval': 'amber', Approved: 'blue', Prepared: 
 let srFilter = 'open';
 
 // Notify everyone (except owners in simple view) who has a feature; Super Admins only when nobody else has it.
-function notifyFeat(f, text, needs) {
+// The server sends these alerts now (bell, phone, WhatsApp); kept as no-ops so callers stay simple.
+function notifyFeat() { }
+function notifyFeatOld(f, text, needs) {
   const who = S.users.filter(u => u.active !== false && u.role !== 'Super Admin' && featsOf(u).includes(f) && (!needs || pagesOf(u).includes(needs)));
   (who.length ? who : S.users.filter(u => u.role === 'Super Admin' && !u.simple)).forEach(u => notify(u.id, text));
 }
-const notifyName = (name, text) => S.users.filter(u => u.name.split(' ')[0] === String(name || '').split(' ')[0]).forEach(u => notify(u.id, text));
+const notifyName = () => { };
+const notifyNameOld = (name, text) => S.users.filter(u => u.name.split(' ')[0] === String(name || '').split(' ')[0]).forEach(u => notify(u.id, text));
 const srLog = (r, s, extra = {}) => { r.log = r.log || []; r.log.push({ s, by: me().name, at: today(), ...extra }); };
 
 PAGES.sampling = () => {
@@ -119,7 +122,6 @@ function srSentSave(id) {
   const r = S.sampleReqs.find(x => x.id === id);
   if (!val('srdk').trim()) return toast('Enter the docket number');
   r.status = 'Sent'; r.courier = val('src2').trim(); r.docket = val('srdk').trim(); r.sentOn = today(); srLog(r, 'Sent');
-  if (typeof clientMessage === 'function') clientMessage({ phone: r.phone, email: r.email, div: r.div, kind: 'sample_sent', vars: { client: r.client, product: prod(r.productId).alias || prod(r.productId).name, courier: r.courier, docket: r.docket, id: r.id } });
   closeModal(); save(); rerender(); toast('Marked sent');
 }
 function srFeedback(id) {
