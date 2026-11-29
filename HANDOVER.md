@@ -379,3 +379,30 @@ Branch: `claude/modest-rubin-pzxg8x`. Run locally: `npm install && ADMIN_PASSWOR
 **Demo logins** (password `imperial-demo`): chem@, agro@, spc@, flexipack@, nirav@, jagruti@, mahesh@ (Accounts), vikram@ (Store), kunal@ (Lab), hetal@ (HR), priya@ (intern), all `@imperial.demo`.
 
 **Remember**: bump `?v=N` in `public/index.html` after changing JS/CSS.
+
+
+---
+
+## 10. Round 2 (Nov 2026): what was added
+
+All on branch `claude/modest-rubin-pzxg8x`, each step tested and committed separately.
+
+1. **Six companies**: + Imperial Chem Incorporation (`ICI`, shares all Imperial Agro data except leads and inquiries; same GST,
+   one invoice series) and Bhavin Incorporation (`BINC`, Flexipack flow, Bhavin Sir approves). `CO_GROUP` in server.js and app.js.
+2. **Logins by module and feature** (`public/access.js`): team template + own modules/features/companies per login; username,
+   mobile or email sign-in; one company at a time unless "combined view" is ticked. Server: `users.mods/feats/allco`, `hasFeat`.
+3. **Owner view** (`public/owner.js`): `users.simple`; Daddy and Kaka (demo `daddy`, `kaka`, Gujarati).
+4. **Sample requests** (`public/sampling.js`): Marketing → Chirag Sir (Sample Approver, feature `approveSample`) → production →
+   sent → feedback. **Recipe security**: `SECRET` fields stripped on the server (`recipes`, `codes` features), watermark, view log,
+   new-device alert, server-side stock deduction.
+5. **Clients + Excel** (`public/clients.js`): import with column matching and row checks; export on six lists (feature `export`).
+6. **Alerts** (`messaging.js`, `messages.js`): server decides recipients, sends bell + web push + WhatsApp, quiet hours,
+   morning summary, daily checks. PWA (`sw.js`, `manifest.webmanifest`).
+7. **WhatsApp**: Meta Cloud API adapter, test-mode outbox, 6-digit sign-in codes.
+8. **E-invoice** (`public/einvoice.js`): upload PDF + IRN, sent to client on WhatsApp (private `/d/` link) and mail.
+9. **Outlook mail** (`mail.js`, `public/mailbox.js`): Graph sync, Work/Other filter that learns, reply from the same mailbox.
+10. **Languages** (`public/lang.js`, `public/i18n.js`): English, Hindi, Gujarati; dictionary + patterns, translated as drawn.
+11. **Tally** (`tally.js`, `tally-connector/`, `public/tally.js`): Sales and Receipt vouchers, connector, XML download.
+
+Waiting on the client: Chirag Sir's, Daddy's and Kaka's numbers; the client Excel file; WhatsApp, Microsoft 365 and Tally
+access (see DEPLOY.md). A native-speaker check of the Hindi and Gujarati screens.

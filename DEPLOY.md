@@ -70,6 +70,35 @@ sudo systemctl enable --now imperial-erp
 The app then listens on port 3000. Put Caddy or Nginx in front of it for HTTPS. With Caddy, the
 `deploy/Caddyfile` works as is if you change `erp:3000` to `localhost:3000`.
 
+## Connecting WhatsApp, Outlook and Tally
+
+Everything works in **test mode** without these: WhatsApp messages and mails wait in **Admin → WhatsApp and mail outbox**,
+and sign-in codes show there too. Add each connection when its account is ready, in `.env`, then `docker compose up -d`.
+
+### WhatsApp Business (alerts, sign-in codes, e-invoices, sample dockets)
+1. In Meta Business Manager, verify the business and add a phone number to the WhatsApp Business (Cloud) API.
+   An Indian provider such as Interakt, AiSensy or Gupshup can do this for you.
+2. Get three message templates approved: `imperial_alert` (utility, body `{{1}}`), `imperial_otp` (authentication)
+   and `imperial_document` (utility, document header, body `{{1}}`).
+3. Set `WA_TOKEN` (a permanent access token) and `WA_PHONE_ID`, and set `PUBLIC_URL` to the CRM address.
+4. Each person's mobile number goes in **Admin → Users**. Alerts follow their modules, features and companies.
+
+### Outlook mail (Microsoft 365)
+1. In Microsoft Entra ID (Azure), register an app with the application permissions **Mail.Read** and **Mail.Send**
+   and grant admin consent. Limit it to the company mailboxes with an application access policy.
+2. Set `MS_TENANT_ID`, `MS_CLIENT_ID` and `MS_CLIENT_SECRET`.
+3. In the CRM, **Mail → Mailboxes**: add each mailbox, its company, whether it is that company's default, and who may use it.
+
+### Tally
+1. Set a long random `TALLY_KEY` in `.env`.
+2. On the Tally computer, follow `tally-connector/README.md` (Node.js, `connector.env`, `run.bat`).
+3. In the CRM, **Invoices → Tally settings**: ledger and company names exactly as in Tally. Before the first sync,
+   use **Mark all waiting as already in Tally** for invoices that were entered by hand.
+
+### Phone app and notifications
+The CRM can be installed from the browser (Android: menu → Install app; iPhone: Share → Add to Home Screen).
+Each person turns on phone notifications in **My account**. HTTPS is required, which the Docker setup provides.
+
 ## Backups
 
 - **Automatic:** a copy of the database is written every day to `backups/` inside the data folder.
@@ -108,3 +137,6 @@ docker compose start erp
 - [ ] Attendance → settings: office and plant locations with radius, and shift times.
 - [ ] Off-server backup cron job is set up.
 - [ ] Test on a phone: selfie check-in, location, dispatch photo upload, training audio recording.
+- [ ] Admin → Users: mobile number and language for every login; Daddy and Kaka with Simple owner view.
+- [ ] Clients → Import from Excel: bring in the existing client list.
+- [ ] WhatsApp, Outlook and Tally connected, or knowingly left in test mode.
