@@ -225,6 +225,34 @@ function merge(server, mine, base) {
   }
   return mine;
 }
+/* Why a save failed, said plainly. Changes are never thrown away silently:
+   - not allowed (403): the change is undone and the reason shown;
+   - wrong data (400/413): the server's reason is shown;
+   - signed out (401): unsaved changes are kept on this device and saved after signing in again;
+   - no internet or server busy: kept, and saved again automatically. */
+let saveRetry = 0, offlineToast = 0;
+const UNSAVED_KEY = 'imperial-unsaved';
+function saveFailed(k, e) {
+  if (e.status === 403) { toast('Not saved: ' + e.message); if (SYNCED[k]) { S[k] = JSON.parse(SYNCED[k]); return true; } return false; }
+  if (e.status === 400 || e.status === 404 || e.status === 413) { toast('Not saved: ' + (e.status === 413 ? 'too much data in one go' : e.message)); return false; }
+  if (/Not logged in/.test(e.message)) { keepUnsaved(); return false; }
+  if (Date.now() - offlineToast > 20000) { offlineToast = Date.now(); toast(e.status >= 500 ? 'The server is busy. Your change is kept and will be saved in a moment.' : 'No connection. Your change is kept and will be saved when the internet is back.'); }
+  saveRetry = Math.min(saveRetry + 1, 6); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 2000 * saveRetry);
+  return false;
+}
+function keepUnsaved() {
+  try { const data = {}; SHARED.forEach(k => { if (k in S && JSON.stringify(S[k]) !== SYNCED[k]) data[k] = S[k]; }); if (Object.keys(data).length) localStorage.setItem(UNSAVED_KEY, JSON.stringify({ user: S.user, data, at: Date.now() })); } catch (x) { }
+}
+// After signing in again: put back what was not saved (same person, within a day) and save it.
+function restoreUnsaved() {
+  try {
+    const u = JSON.parse(localStorage.getItem(UNSAVED_KEY) || 'null'); localStorage.removeItem(UNSAVED_KEY);
+    if (!u || u.user !== S.user || Date.now() - u.at > 864e5) return;
+    Object.entries(u.data).forEach(([k, v]) => { if (k in S) S[k] = merge(S[k], v, SYNCED[k] ? JSON.parse(SYNCED[k]) : undefined); });
+    save(); toast('Your unsaved changes were restored and saved');
+  } catch (x) { }
+}
+window.addEventListener('online', () => { if (S && S.user) flush(); });
 async function flush() {
   if (flushing) { save(); return; }
   flushing = true;
@@ -236,15 +264,16 @@ async function flush() {
       const j = JSON.stringify(S[k]);
       if (j === SYNCED[k]) continue;
       let r;
-      try { r = await api('/api/data/' + k, { value: S[k], base: VER[k] }, 'PUT'); }
-      catch (e) { toast(e.status === 403 ? 'Not saved: ' + e.message : 'Could not save. Check the connection.'); if (e.status === 403 && SYNCED[k]) { S[k] = JSON.parse(SYNCED[k]); changed = true; } continue; }
-      if (r.conflict) {
-        S[k] = merge(r.value, S[k], SYNCED[k] ? JSON.parse(SYNCED[k]) : undefined);
-        VER[k] = r.version; SYNCED[k] = JSON.stringify(r.value); changed = true;
+      try {
         r = await api('/api/data/' + k, { value: S[k], base: VER[k] }, 'PUT');
-        if (r.conflict) { save(); continue; }
-      }
-      VER[k] = r.version; SYNCED[k] = JSON.stringify(S[k]);
+        if (r.conflict) { // someone else saved first: merge both and save again
+          S[k] = merge(r.value, S[k], SYNCED[k] ? JSON.parse(SYNCED[k]) : undefined);
+          VER[k] = r.version; SYNCED[k] = JSON.stringify(r.value); changed = true;
+          r = await api('/api/data/' + k, { value: S[k], base: VER[k] }, 'PUT');
+          if (r.conflict) { save(); continue; }
+        }
+      } catch (e) { if (saveFailed(k, e)) changed = true; continue; }
+      VER[k] = r.version; SYNCED[k] = JSON.stringify(S[k]); saveRetry = 0;
     }
   } finally { flushing = false; }
   if (changed && !$('#modal').innerHTML) rerender();
@@ -328,7 +357,7 @@ const grpOf = d => CO_GROUP[d] || d;
 const groupCos = base => S.divisions.filter(x => grpOf(x.id) === base).sort((a, b) => (b.id === base) - (a.id === base));
 const packCo = d => d === 'PACK' || d === 'BINC'; // Bhavin Incorporation follows the Flexipack flow
 const inDiv = r => S.division === 'all' || !r.div || grpOf(r.div) === grpOf(S.division);
-const inMkt = r => S.division === 'all' || !r.div || r.div === S.division;
+const inMkt = r => inDiv(r); // leads and inquiries are shared like everything else; only People is separate
 /* Access: what a login can open (modules) and do (features). A login uses its team template unless the admin
    ticked its own list. Super Admin has everything. */
 const FEATURES = [
@@ -821,8 +850,9 @@ function bestVendor(code) {
 function quickPO(code, qty) {
   const b = bestVendor(code), i = rm(code);
   if (!b) return toast('No approved vendor for ' + code);
-  S.pos.unshift({ id: nextNo('PO'), div: i.div, vendor: b.v.id, code, qty, unit: i.unit, rate: b.rate, date: today(), status: poStatus(), by: me().name });
-  closeModal(); toast(`PO sent to ${b.v.name} via ${b.v.channel} (simulated)`); rerender();
+  const po = { id: nextNo('PO'), div: i.div, vendor: b.v.id, code, qty, unit: i.unit, rate: b.rate, date: today(), status: poStatus(), by: me().name };
+  S.pos.unshift(po); logA(`${po.id} raised for ${i.name} (${qty} ${i.unit}) from ${b.v.name}`); save();
+  closeModal(); toast(po.status === 'Ordered' ? `${po.id} created for ${b.v.name}` : `${po.id} raised. It goes to ${b.v.name} once approved.`); rerender();
 }
 function rmForm() {
   modal('Inward raw material', `<div class="form"><label>Material<select id="ri">${S.inventory.map(i => `<option value="${i.code}">${i.code} · ${i.name}</option>`)}</select></label><label>Quantity<input id="rq" type="number" value="500"></label>
@@ -1085,6 +1115,7 @@ const bootApp = async () => {
   }
   SHARED.forEach(k => { if (!(k in S) || (OBJ_KEYS.includes(k) && Array.isArray(S[k]))) S[k] = OBJ_KEYS.includes(k) ? {} : []; });
   go();
+  restoreUnsaved();
   setInterval(poll, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('beforeunload', e => { if (SHARED.some(k => k in S && JSON.stringify(S[k]) !== SYNCED[k])) { flush(); e.preventDefault(); } });

@@ -79,12 +79,14 @@ showLogin = function () {
   document.body.innerHTML = `<div class="login"><div class="login-side"><div class="brand"><span class="mark"><img src="logo.webp" alt=""></span><div><b>Imperial</b><small>Group ERP &amp; CRM</small></div></div>
     <h2>One system for the whole Imperial group</h2><p>Sales, production, lab, stock, dispatch, accounts and people, for Imperial Oilfield Chemicals, Imperial Agro, SP Chemicals and Imperial Flexipack.</p>
     <ul><li><i data-lucide="factory"></i>Work orders from inquiry to dispatch</li><li><i data-lucide="git-fork"></i>Raw material traceability</li><li><i data-lucide="stamp"></i>Approvals in one inbox</li></ul></div>
-    <form class="card" onsubmit="event.preventDefault();doLogin()">
+    <form class="card" autocomplete="off" onsubmit="event.preventDefault();doLogin()">
     <h1>Sign in</h1><p class="muted" style="margin:-6px 0 6px">Use your username or mobile number.</p>
-    <label>Username or mobile number<input id="lg" autocomplete="username" required autofocus></label>
-    <label>Password<input id="lp" type="password" autocomplete="current-password" required></label>
+    <label>Username or mobile number<input id="lg" name="imp-login" autocomplete="off" autocapitalize="off" spellcheck="false" readonly onfocus="this.removeAttribute('readonly')" required></label>
+    <label>Password<input id="lp" name="imp-pass" type="password" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" required></label>
     <div id="lerr" class="lerr" role="alert"></div>
     <button class="btn p" type="submit">Sign in <i data-lucide="arrow-right"></i></button>
     <p class="muted small">Forgot your password? Ask your admin to reset it.</p></form></div>`;
   if (window.lucide) lucide.createIcons();
+  // Start with empty fields even if the browser filled in saved details.
+  [0, 300, 900].forEach(t => setTimeout(() => { ['lg', 'lp'].forEach(id => { const e = document.getElementById(id); if (e && document.activeElement !== e) e.value = ''; }); }, t));
 };

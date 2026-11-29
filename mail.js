@@ -93,7 +93,7 @@ module.exports = function mail(ctx) {
   /* ---------- API ---------- */
   const pick = r => ({ id: r.id, mailbox: r.mailbox, from: r.from_addr, name: r.from_name, subject: r.subject, preview: r.preview, received: r.received, cat: r.cat, reason: r.reason, read: !!r.read });
   app.get('/api/mail', auth, (req, res) => {
-    const mine = myBoxes(req.user), want = mine.filter(b => (!req.query.box || b.address === req.query.box) && (!req.query.div || req.query.div === 'all' || !b.div || b.div === req.query.div));
+    const mine = myBoxes(req.user), want = mine.filter(b => (!req.query.box || b.address === req.query.box) && (!req.query.div || req.query.div === 'all' || !b.div || ctx.grp(b.div) === ctx.grp(req.query.div)));
     if (!want.length) return res.json({ live: LIVE, boxes: mine, mails: [], counts: { work: 0, other: 0 } });
     const q = want.map(() => '?').join(','), args = want.map(b => b.address);
     const counts = Object.fromEntries(db.prepare(`SELECT cat, COUNT(*) n FROM mails WHERE mailbox IN (${q}) AND read = 0 GROUP BY cat`).all(...args).map(r => [r.cat, r.n]));

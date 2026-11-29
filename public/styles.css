@@ -703,3 +703,7 @@ body.owner #nav a{font-size:15.5px;padding-block:12px}
 @media (max-width:900px){.mailwrap{grid-template-columns:1fr}}
 body.lang-in,body.lang-in button,body.lang-in input,body.lang-in select,body.lang-in textarea{font-family:Manrope,'Noto Sans Gujarati','Noto Sans Devanagari',system-ui,sans-serif}
 .login-lang{margin-bottom:6px;justify-self:start}
+
+/* Filled buttons keep white text in every state (hover, focus, inside highlighted rows) */
+.btn.p,.btn.p:hover,.btn.p:focus,.btn.p:active,.attn:hover .btn.p,a.btn.p:hover,.btn.p svg.lucide,.btn.p:hover svg.lucide{color:#fff!important}
+.attn:hover .btn.p{border-color:transparent;opacity:1}

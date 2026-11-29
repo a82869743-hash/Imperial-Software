@@ -112,13 +112,46 @@ function canWrite(user, key) {
    Records in these lists carry a company code (div). A login locked to some companies only receives their records,
    and a save from it keeps the other companies' records untouched on the server. Records with no company stay shared. */
 const DIV_KEYS = ['clients', 'sampleReqs', 'leads', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'formulations', 'samples', 'pos', 'invoices', 'machines'];
-// Companies that share every list except marketing (one GST number, one production): Imperial Chem Incorporation uses Imperial Agro's data.
-const CO_GROUP = { ICI: 'AGRO' }, MKT_KEYS = ['leads', 'inquiries'];
+// Companies that share every list (one GST number, one production, one sales team): Imperial Chem Incorporation uses
+// Imperial Agro's data. Only the People section (team, attendance, leave, training) stays separate, see below.
+const CO_GROUP = { ICI: 'AGRO' }, MKT_KEYS = [];
 const grp = d => CO_GROUP[d] || d;
 const canSee = (divs, key, d) => divs.includes(d) || (!MKT_KEYS.includes(key) && divs.some(x => grp(x) === grp(d)));
 const userDivs = u => String(u.divs || '').split(',').map(x => x.trim()).filter(Boolean);
+/* People section: each person belongs to their companies (exactly, no sharing between Agro and Chem Incorporation).
+   A company login sees only its own people, their attendance, leave, tasks, results and training content. */
+const USER_KEYS = ['attendance', 'leaves', 'tasks', 'results'], USER_OBJ_KEYS = ['activity', 'internPlans'], OWN_DIV_KEYS = ['modules', 'tests'];
+function peopleOf(viewer) {
+  const divs = userDivs(viewer); if (!divs.length) return null;
+  return new Set(db.prepare('SELECT id, divs FROM users').all().filter(u => { const d = userDivs(u); return !d.length || d.some(x => divs.includes(x)); }).map(u => u.id).concat(viewer.id));
+}
+function scopePeople(user, key, value) {
+  const divs = userDivs(user); if (!divs.length || !value) return value;
+  if (USER_KEYS.includes(key) && Array.isArray(value)) { const vis = peopleOf(user); return value.filter(r => !r || !r.user || vis.has(r.user)); }
+  if (USER_OBJ_KEYS.includes(key) && typeof value === 'object' && !Array.isArray(value)) { const vis = peopleOf(user); return Object.fromEntries(Object.entries(value).filter(([k]) => vis.has(k))); }
+  if (OWN_DIV_KEYS.includes(key) && Array.isArray(value)) return value.filter(r => !r || !r.div || divs.includes(r.div));
+  return value;
+}
+function mergePeople(user, key, incoming, current) {
+  const divs = userDivs(user); if (!divs.length) return { value: incoming };
+  if (USER_KEYS.includes(key) && Array.isArray(incoming)) {
+    const vis = peopleOf(user);
+    if (incoming.some(r => r && r.user && !vis.has(r.user))) return { error: 'You can only save records for people in your own company' };
+    return { value: [...incoming, ...(Array.isArray(current) ? current : []).filter(r => r && r.user && !vis.has(r.user))] };
+  }
+  if (USER_OBJ_KEYS.includes(key) && incoming && typeof incoming === 'object') {
+    const vis = peopleOf(user), hidden = Object.fromEntries(Object.entries(current || {}).filter(([k]) => !vis.has(k)));
+    return { value: { ...hidden, ...Object.fromEntries(Object.entries(incoming).filter(([k]) => vis.has(k))) } };
+  }
+  if (OWN_DIV_KEYS.includes(key) && Array.isArray(incoming)) {
+    if (incoming.some(r => r && r.div && !divs.includes(r.div))) return { error: 'You can only save training for your own company' };
+    return { value: [...incoming, ...(Array.isArray(current) ? current : []).filter(r => r && r.div && !divs.includes(r.div))] };
+  }
+  return { value: incoming };
+}
 function scopeValue(user, key, value) {
   const divs = userDivs(user);
+  value = scopePeople(user, key, value);
   if (!divs.length || !Array.isArray(value)) return value;
   if (key === 'divisions') return value.filter(d => divs.includes(d.id));
   if (!DIV_KEYS.includes(key)) return value;
@@ -126,6 +159,7 @@ function scopeValue(user, key, value) {
 }
 // Full list to store after a locked login saves its part.
 function mergeScoped(user, key, incoming, current) {
+  if (USER_KEYS.includes(key) || USER_OBJ_KEYS.includes(key) || OWN_DIV_KEYS.includes(key)) return mergePeople(user, key, incoming, current);
   const divs = userDivs(user);
   if (!divs.length || !DIV_KEYS.includes(key) || !Array.isArray(incoming)) return { value: incoming };
   if (incoming.some(r => r && r.div && !canSee(divs, key, r.div))) return { error: 'You can only save records for your own company' };
@@ -217,7 +251,7 @@ app.post('/api/password', auth, (req, res) => {
 app.get('/api/state', auth, (req, res) => {
   const data = {}, versions = {};
   db.prepare('SELECT key, value, version FROM kv').all().forEach(r => { if (KEYS.includes(r.key)) { data[r.key] = scoped(req.user, r.key, JSON.parse(r.value)); versions[r.key] = r.version; } });
-  res.json({ me: publicUser(req.user, req.user), users: db.prepare('SELECT * FROM users ORDER BY name').all().map(u => publicUser(u, req.user)), data, versions, empty: !Object.keys(data).length });
+  res.json({ me: publicUser(req.user, req.user), users: (() => { const vis = peopleOf(req.user); return db.prepare('SELECT * FROM users ORDER BY name').all().filter(u => !vis || vis.has(u.id)).map(u => publicUser(u, req.user)); })(), data, versions, empty: !Object.keys(data).length });
 });
 // Light poll: only keys changed since the client's versions.
 app.post('/api/changes', auth, (req, res) => {
