@@ -25,9 +25,9 @@ function seed() {
     roleFeats: { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] },
     roles: {
       'Super Admin': ['*'],
-      'Production Head': ['dashboard', 'approvals', 'sampling', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
+      'Production Head': ['dashboard', 'approvals', 'records', 'sampling', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
       'Marketing Head': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'mail', 'sampling', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
-      'Accounts': ['dashboard', 'approvals', 'clients', 'orders', 'payments', 'invoices', 'dispatch', 'procurement', 'attendance'],
+      'Accounts': ['dashboard', 'approvals', 'records', 'clients', 'orders', 'payments', 'invoices', 'dispatch', 'procurement', 'attendance'],
       'HR': ['dashboard', 'approvals', 'attendance', 'training', 'team'],
       'Sales Executive': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'mail', 'sampling', 'team', 'training', 'attendance'],
       'Lab / R&D': ['dashboard', 'approvals', 'sampling', 'lab', 'inventory', 'attendance'],

@@ -75,7 +75,7 @@ const MODULE_KEYS = {
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
-  settings: ['workflows', 'templates', 'settings'], mail: []
+  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: []
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'leaves', 'results']; // attendance: only through check-in / check-out (attendance.js) or HR
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
@@ -298,7 +298,7 @@ function serverDeduct(wos) {
     const f = forms.find(x => x.batch === w.formula), p = prods.find(x => x.id === w.productId) || {}, kg = toKg(w.qty, w.unit, p.density);
     const lots = [];
     if (f) (f.items || []).forEach(it => { const r = inv.find(x => x.code === it.code); if (r) { lots.push({ code: it.code, lot: r.serial, qty: Math.round(kg * it.pct / 100) }); r.qty = Math.max(0, Math.round(r.qty - kg * it.pct / 100)); } });
-    const sw = all.find(x => x.id === w.id); if (sw) { sw.deductPending = false; sw.deducted = true; if (!sw.lotsUsed) sw.lotsUsed = lots; }
+    const sw = all.find(x => x.id === w.id); if (sw) { sw.deductPending = false; sw.deducted = true; if (!(sw.lotsUsed || []).length) sw.lotsUsed = lots; }
     db.prepare('INSERT OR IGNORE INTO deducted VALUES (?,?)').run(w.id, Date.now());
   });
   putKV('inventory', inv); putKV('workorders', all);

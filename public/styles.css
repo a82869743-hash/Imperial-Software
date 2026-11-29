@@ -728,3 +728,15 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
   #printSheet svg{flex:none}
 }
 @media print{body.printing #printSheet,body.printing #printSheet *{visibility:visible!important}body.printing{background:#fff!important}}
+
+/* ---------- Records ---------- */
+.rec-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.rec-search{flex:1;min-width:240px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
+.rec-search input{border:0!important;box-shadow:none!important;flex:1;height:44px;font-size:15px;padding:0!important}
+.rec-search svg.lucide{color:var(--muted);width:18px;height:18px}
+.rec-tabs{margin-top:12px;flex-wrap:wrap}
+.rec-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 8px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink);cursor:pointer}
+.rec-row:hover{background:#f6f9fe}.rec-row .rr{flex:1;min-width:0;display:grid}.rec-row .rr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rec-row .rd{display:grid;justify-items:end;gap:2px}
+.rec-detail h3{margin:16px 0 6px;font-size:14px}
+@media (max-width:640px){.rec-row .rd{display:none}}
