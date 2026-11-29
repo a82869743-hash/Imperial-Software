@@ -4,8 +4,8 @@ ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Fail the build if the install did not really work (npm can exit 0 after a crash).
-RUN npm ci --omit=dev && node -e "require('express'); require('better-sqlite3'); require('web-push')" && npm cache clean --force
-COPY server.js messaging.js messages.js mail.js tally.js leadsync.js attendance.js ./
+RUN npm ci --omit=dev && node -e "require('express'); require('better-sqlite3'); require('web-push'); require('pdfkit')" && npm cache clean --force
+COPY server.js messaging.js messages.js mail.js tally.js leadsync.js attendance.js docs.js ./
 COPY public ./public
 RUN mkdir -p /data && chown -R node:node /data
 USER node

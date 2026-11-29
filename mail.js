@@ -75,8 +75,9 @@ module.exports = function mail(ctx) {
     if (!LIVE) return 'test';
     if (replyTo) await graph(`/users/${encodeURIComponent(from)}/messages/${encodeURIComponent(replyTo)}/reply`, { method: 'POST', body: JSON.stringify({ comment: body }) });
     else {
-      const attachments = [];
-      if (attach && /^\/files\/[a-f0-9]{32}\.pdf$/.test(attach)) attachments.push({ '@odata.type': '#microsoft.graph.fileAttachment', name: 'invoice.pdf', contentType: 'application/pdf', contentBytes: require('fs').readFileSync(require('path').join(ctx.UPLOADS, attach.split('/').pop())).toString('base64') });
+      // attach: one path, or a JSON list of {p: path, n: file name}
+      let list = []; try { list = String(attach || '').startsWith('[') ? JSON.parse(attach) : attach ? [{ p: attach, n: 'document.pdf' }] : []; } catch (e) { list = []; }
+      const attachments = list.filter(a => /^\/files\/[a-f0-9]{32}\.pdf$/.test(a.p)).map(a => ({ '@odata.type': '#microsoft.graph.fileAttachment', name: a.n || 'document.pdf', contentType: 'application/pdf', contentBytes: require('fs').readFileSync(require('path').join(ctx.UPLOADS, a.p.split('/').pop())).toString('base64') }));
       await graph(`/users/${encodeURIComponent(from)}/sendMail`, { method: 'POST', body: JSON.stringify({ message: { subject, body: { contentType: 'Text', content: body }, toRecipients: String(to).split(/[,;]\s*/).filter(Boolean).map(a => ({ emailAddress: { address: a } })), attachments } }) });
     }
     return 'sent';

@@ -740,3 +740,4 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 .rec-row .rd{display:grid;justify-items:end;gap:2px}
 .rec-detail h3{margin:16px 0 6px;font-size:14px}
 @media (max-width:640px){.rec-row .rd{display:none}}
+.attach-row{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px}.attach-row a{margin-left:auto}

@@ -307,6 +307,7 @@ let onDataChange = null;
 function afterSave(key, before, after, user) {
   if (key === 'workorders' && Array.isArray(after)) serverDeduct(after);
   if (typeof onDataChange === 'function') onDataChange(key, before, after, user);
+  (MSG_CTX.afterSaveHooks || []).forEach(h => Promise.resolve(h(key, before, after, user)).catch(e => console.error('hook', key, e.message)));
 }
 
 /* Recipe views are logged on the server: who opened which formulation, and when. */
@@ -504,6 +505,7 @@ require('./tally')(MSG_CTX);
 MSG_CTX.reserve = reserve;
 require('./leadsync')(MSG_CTX);
 require('./attendance')(MSG_CTX);
+require('./docs')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 // Clean shutdown so the database is closed properly on restarts and deploys.
