@@ -1186,7 +1186,8 @@ const bootApp = async () => {
     else $('#view').innerHTML = '<div class="alert info">The system is being set up. Please check back once the admin has finished.</div>';
     return;
   }
-  SHARED.forEach(k => { if (!(k in S) || (OBJ_KEYS.includes(k) && Array.isArray(S[k]))) S[k] = OBJ_KEYS.includes(k) ? {} : []; });
+  // Lists the server has not sent yet start empty on this device; they are not saved until someone changes them.
+  SHARED.forEach(k => { if (!(k in S) || (OBJ_KEYS.includes(k) && Array.isArray(S[k]))) { S[k] = OBJ_KEYS.includes(k) ? {} : []; if (!(k in SYNCED)) SYNCED[k] = JSON.stringify(S[k]); } });
   go();
   restoreUnsaved();
   setInterval(poll, 15000);
