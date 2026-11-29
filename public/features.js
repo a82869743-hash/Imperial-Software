@@ -92,12 +92,12 @@ TITLES.settings = 'Settings';
 let setTab = 'flow', flowDiv = null;
 const KINDS = { '': 'Normal step', start: 'Start (transport must be fixed)', stock: 'Production (deducts stock)', qc: 'Quality check (readings + COA)', pack: 'Packing & labels', ship: 'Ready to ship (CHA for export)', final: 'Dispatched (last step)' };
 PAGES.settings = () => {
-  flowDiv = flowDiv || S.divisions[0]?.id;
+  flowDiv = flowKey(flowDiv || S.divisions[0]?.id);
   const tabs = [['flow', 'Production stages'], ['tpl', 'Message templates'], ['company', 'Company & GST'], ['channels', 'WhatsApp & email'], ['pay', 'Payments & tax'], ['haz', 'HAZ sticker']];
   let body = '';
   if (setTab === 'flow') {
-    const fl = (S.workflows || {})[flowDiv] || DEFAULT_FLOW;
-    body = `<div class="toolbar"><div class="seg">${S.divisions.map(d => `<button class="${d.id === flowDiv ? 'on' : ''}" onclick="flowDiv='${d.id}';rerender()">${esc(d.name)}</button>`).join('')}</div><span class="sp"></span>
+    const fl = flowFor(flowDiv);
+    body = `<div class="toolbar"><div class="seg">${S.divisions.filter(d => flowKey(d.id) === d.id).map(d => `<button class="${d.id === flowDiv ? 'on' : ''}" onclick="flowDiv='${d.id}';rerender()">${esc(groupCos(d.id).map(x => x.short || x.name).join(' + '))}</button>`).join('')}</div><span class="sp"></span>
       <button class="btn sm" onclick="resetFlow()">Reset to default</button><button class="btn sm p" onclick="editStage(-1)">+ Add stage</button></div>
       <p class="muted small" style="margin-top:-6px">New work orders for ${esc(divName(flowDiv))} follow these stages. Orders already running keep the stages they started with.</p>
       <ol class="flow-list">${fl.map((st, i) => `<li class="flow-item"><span class="fi-n">${i + 1}</span><div style="flex:1;min-width:0"><b>${esc(st.name)}</b> <span class="pill grey">${KINDS[st.kind || '']}</span>
@@ -123,7 +123,7 @@ PAGES.settings = () => {
   }
   return `<div class="card"><div class="tabs">${tabs.map(([k, t]) => `<button class="${setTab === k ? 'on' : ''}" onclick="setTab='${k}';rerender()">${t}</button>`).join('')}</div>${body}</div>`;
 };
-function curFlow() { S.workflows = S.workflows || {}; return S.workflows[flowDiv] || (S.workflows[flowDiv] = JSON.parse(JSON.stringify(DEFAULT_FLOW))); }
+function curFlow() { S.workflows = S.workflows || {}; return S.workflows[flowDiv] || (S.workflows[flowDiv] = flowFor(flowDiv)); }
 function moveStage(i, d) { const f = curFlow(); [f[i], f[i + d]] = [f[i + d], f[i]]; save(); rerender(); }
 function delStage(i) { const f = curFlow(); if (f.length < 2) return toast('Keep at least one stage'); if (confirm('Delete stage "' + f[i].name + '"?')) { f.splice(i, 1); save(); rerender(); } }
 function resetFlow() { if (confirm('Reset stages for ' + divName(flowDiv) + ' to the default?')) { delete S.workflows[flowDiv]; save(); rerender(); } }
@@ -478,7 +478,7 @@ function spark(vals) {
   return `<div class="spark">${vals.map((v, i) => `<i style="height:${Math.max(6, v / max * 100)}%;${i === vals.length - 1 ? 'background:var(--blue)' : ''}"></i>`).join('')}</div>`;
 }
 PAGES.dashboard = () => {
-  const orders = S.orders.filter(inDiv), pays = S.payments.filter(inDiv), wos = S.workorders.filter(inDiv), inq = S.inquiries.filter(inDiv), leads = S.leads.filter(inDiv);
+  const orders = S.orders.filter(inDiv), pays = S.payments.filter(inDiv), wos = S.workorders.filter(inDiv), inq = S.inquiries.filter(inMkt), leads = S.leads.filter(inMkt);
   const month = today().slice(0, 7);
   const monthVal = orders.filter(o => (o.date || '').startsWith(month)).reduce((a, o) => a + toINR(orderTotal(o), o.currency), 0);
   const weeks = [...Array(7)].map((_, i) => { const from = addDays(today(), -7 * (7 - i)), to = addDays(today(), -7 * (6 - i)); return orders.filter(o => o.date > from && o.date <= to).reduce((a, o) => a + toINR(orderTotal(o), o.currency), 0); });

@@ -4,6 +4,8 @@
 const isMain = () => me().role === 'Super Admin';
 const myDivs = () => (me().divs || []).filter(d => S.divisions.some(x => x.id === d));
 const coName = id => (S.divisions.find(d => d.id === id) || {}).name || id;
+const coShort = id => (S.divisions.find(d => d.id === id) || {}).short || coName(id);
+const approverOf = div => packCo(div) ? `Bhavin Sir (${coShort(div)})` : 'Nirav Sir';
 
 /* ---------- Roles added by this update (added once to an existing system by the main login) ---------- */
 const NEW_ROLES = {
@@ -54,14 +56,14 @@ function approvalsFor() {
   S.workorders.filter(inDiv).forEach(w => {
     const o = S.orders.find(x => x.id === w.order);
     if (!w.approved && advOk(o)) add({ type: 'Work order', ic: 'factory', tone: 'blue', div: w.div, title: `${w.id} · ${w.client}`, sub: `Advance received. ${prod(w.productId).name || ''}, ${w.qty} ${w.unit}`, by: 'Sales / Accounts',
-      who: w.div === 'PACK' ? 'Bhavin Sir (Flexipack)' : 'Nirav Sir', roles: w.div === 'PACK' ? ['Company Login'] : ['Production Head'], act: `approveWO('${w.id}')`, cta: 'Approve', href: '#workorders/' + w.id });
+      who: approverOf(w.div), roles: packCo(w.div) ? ['Company Login'] : ['Production Head'], act: `approveWO('${w.id}')`, cta: 'Approve', href: '#workorders/' + w.id });
     if (w.delivery && !w.delivery.ok && !w.delivery.resolved) add({ type: 'Delivery rejected', ic: 'undo-2', tone: 'red', div: w.div, title: `${w.id} · ${w.client}`, sub: `${esc(w.delivery.reason || 'No reason given')} → ${esc(w.delivery.action || '')}`, by: 'Dispatch',
-      who: w.div === 'PACK' ? 'Bhavin Sir (Flexipack)' : 'Nirav Sir', roles: w.div === 'PACK' ? ['Company Login'] : ['Production Head'], act: `resolveDelivery('${w.id}')`, cta: 'Confirm action', href: '#workorders/' + w.id });
+      who: approverOf(w.div), roles: packCo(w.div) ? ['Company Login'] : ['Production Head'], act: `resolveDelivery('${w.id}')`, cta: 'Confirm action', href: '#workorders/' + w.id });
   });
   (S.payments || []).filter(inDiv).filter(p => p.status === 'Paused till approval').forEach(p => add({ type: 'Payment paused', ic: 'pause-circle', tone: 'amber', div: p.div, title: `${p.order} · ${p.client}`, sub: `${p.label}: ${money(p.amount, p.currency)}`, by: 'Accounts',
     who: 'Main login', roles: [], act: `approvePay('${p.id}')`, cta: 'Release', href: '#payments' }));
   (S.pos || []).filter(inDiv).filter(p => p.status === 'Awaiting approval').forEach(p => { const v = (S.vendors || []).find(x => x.id === p.vendor) || {}; add({ type: 'Purchase order', ic: 'shopping-cart', tone: 'blue', div: p.div, title: `${p.id} · ${esc(v.name || p.vendor)}`, sub: `${rm(p.code).name || p.code} (${p.code}), ${p.qty} ${p.unit} @ ₹${p.rate}${p.by ? ' · raised by ' + esc(p.by) : ''}`, by: 'Purchase & Store',
-    who: p.div === 'PACK' ? 'Bhavin Sir (Flexipack)' : 'Nirav Sir', roles: p.div === 'PACK' ? ['Company Login'] : ['Production Head'], act: `approvePO('${p.id}')`, cta: 'Approve PO', href: '#procurement' }); });
+    who: approverOf(p.div), roles: packCo(p.div) ? ['Company Login'] : ['Production Head'], act: `approvePO('${p.id}')`, cta: 'Approve PO', href: '#procurement' }); });
   (S.vendors || []).filter(v => !v.approved).forEach(v => add({ type: 'New vendor', ic: 'building-2', tone: 'violet', title: esc(v.name), sub: `${esc(v.city || '')} · ${Object.keys(v.rates || {}).length} materials quoted`, by: 'Purchase & Store',
     who: 'Main login', roles: [], act: `approveVendor('${v.id}')`, cta: 'Approve vendor', href: '#procurement' }));
   (S.inventory || []).filter(inDiv).forEach(i => (i.inward || []).filter(l => l.qa === 'Quarantine').forEach(l => add({ type: 'QA release', ic: 'shield-alert', tone: 'amber', div: i.div, title: `${esc(i.name)} · lot ${esc(l.lot)}`, sub: `${l.qty} ${i.unit} in quarantine since ${l.date}`, by: 'Store',
@@ -157,15 +159,18 @@ const groupDashboard = PAGES.dashboard;
 
 function mainDash() {
   const month = today().slice(0, 7);
-  const rows = S.divisions.map(d => {
-    const o = S.orders.filter(x => x.div === d.id), w = S.workorders.filter(x => x.div === d.id);
+  // Companies sharing one set of data (Agro + Chem Incorporation) appear as one row.
+  const rows = S.divisions.filter(d => grpOf(d.id) === d.id).map(d => {
+    const same = x => grpOf(x.div) === d.id, names = groupCos(d.id);
+    d = { ...d, name: names.map(x => x.name).join(' + '), code: names.map(x => x.id).join(' + ') };
+    const o = S.orders.filter(same), w = S.workorders.filter(same);
     return { d, val: o.filter(x => (x.date || '').startsWith(month)).reduce((a, x) => a + toINR(orderTotal(x), x.currency), 0),
       prodn: w.filter(x => x.approved && x.stage < lastStage(x)).length, ship: w.filter(x => (flowOf(x)[x.stage] || {}).kind === 'ship').length,
-      due: S.payments.filter(p => p.div === d.id && p.status === 'Pending').reduce((a, p) => a + toINR(p.amount, p.currency), 0),
-      low: S.inventory.filter(i => i.div === d.id && i.qty < i.min).length };
+      due: S.payments.filter(p => same(p) && p.status === 'Pending').reduce((a, p) => a + toINR(p.amount, p.currency), 0),
+      low: S.inventory.filter(i => same(i) && i.qty < i.min).length };
   });
   const comp = `<div class="card">${secH('building-2', 'Companies at a glance', 'This month, side by side')}<div class="tw"><table class="tbl"><tr><th>Company</th><th>Orders this month</th><th>In production</th><th>Ready to ship</th><th>To collect</th><th>Low stock</th></tr>
-    ${rows.map(r => `<tr class="click" onclick="S.division='${r.d.id}';location.hash='dashboard';rerender()"><td><b>${esc(r.d.name)}</b><div class="muted small">${r.d.id}</div></td><td class="num">${inrShort(r.val)}</td><td class="num">${r.prodn}</td><td class="num">${r.ship}</td><td class="num">${inrShort(r.due)}</td><td>${r.low ? `<span class="pill red">${r.low}</span>` : '<span class="pill green">OK</span>'}</td></tr>`).join('')}</table></div></div>`;
+    ${rows.map(r => `<tr class="click" onclick="S.division='${r.d.id}';location.hash='dashboard';rerender()"><td><b>${esc(r.d.name)}</b><div class="muted small">${r.d.code}</div></td><td class="num">${inrShort(r.val)}</td><td class="num">${r.prodn}</td><td class="num">${r.ship}</td><td class="num">${inrShort(r.due)}</td><td>${r.low ? `<span class="pill red">${r.low}</span>` : '<span class="pill green">OK</span>'}</td></tr>`).join('')}</table></div></div>`;
   const html = groupDashboard();
   // Insert approvals and the company table straight after the headline cards.
   const at = html.indexOf('<div class="card">');
@@ -173,8 +178,8 @@ function mainDash() {
 }
 
 function companyDash() {
-  const d = S.division, pack = d === 'PACK';
-  const orders = S.orders.filter(inDiv), wos = S.workorders.filter(inDiv), inq = S.inquiries.filter(inDiv);
+  const d = S.division, pack = packCo(d);
+  const orders = S.orders.filter(inDiv), wos = S.workorders.filter(inDiv), inq = S.inquiries.filter(inMkt);
   const open = wos.filter(w => w.stage < lastStage(w)), approve = wos.filter(w => !w.approved && advOk(S.orders.find(o => o.id === w.order)));
   const qcPend = open.filter(w => /qc/i.test(stageName(w))), low = lowStock(), rej = wos.filter(w => w.delivery && !w.delivery.ok);
   setTimeout(() => countUp($('#view')), 0);
@@ -182,7 +187,7 @@ function companyDash() {
     : d === 'SPC' ? ['Order', 'Work order', 'Inventory check', 'Formulation', 'Layers', 'QC', 'Delivery']
     : ['Inquiry', 'Do we make it?', 'Quote', 'PO', 'Advance', 'Work order', 'Materials', 'Stages', 'QC', 'Dispatch', 'Invoice'];
   return `<div class="dash">
-  ${heroBand(coName(d), `${hi()}, ${pack ? 'Bhavin Sir' : esc(coName(d).replace('Imperial ', '')) + ' team'}`, `${approve.length + rej.filter(w => !w.delivery.resolved).length ? `${approve.length + rej.filter(w => !w.delivery.resolved).length} item(s) need action today.` : 'Everything is on track.'}`,
+  ${heroBand(coName(d), `${hi()}, ${pack ? 'Bhavin Sir' : esc(coShort(d)) + ' team'}`, `${approve.length + rej.filter(w => !w.delivery.resolved).length ? `${approve.length + rej.filter(w => !w.delivery.resolved).length} item(s) need action today.` : 'Everything is on track.'}`,
     [['Open work orders', open.length], ['QC pending', qcPend.length], ['Low stock', low.length]], searchBtn + (can('orders') ? `<button class="btn light" onclick="location.hash='orders';setTimeout(orderForm,50)"><i data-lucide="plus"></i> ${pack ? 'Enter PO' : 'New sales order'}</button>` : ''))}
   ${flowStrip(flow)}
   <div class="grid g4 kpis">
@@ -226,7 +231,7 @@ function productionDash() {
 }
 
 function marketingDash() {
-  const head = me().role === 'Marketing Head', leads = S.leads.filter(inDiv), inq = S.inquiries.filter(inDiv);
+  const head = me().role === 'Marketing Head', leads = S.leads.filter(inMkt), inq = S.inquiries.filter(inMkt);
   const t = today(), newToday = leads.filter(l => (l.date || '') === t || l.status === 'New');
   const src = Object.entries(leads.reduce((a, l) => (a[l.source] = (a[l.source] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]);
   const ctry = Object.entries(leads.reduce((a, l) => (a[l.country || 'Unknown'] = (a[l.country || 'Unknown'] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1]).slice(0, 6);

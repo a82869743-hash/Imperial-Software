@@ -15,10 +15,12 @@ function seed() {
   return {
     division: 'all', user: 'U1', route: 'dashboard',
     divisions: [
-      { id: 'CHEM', name: 'Imperial Oilfield Chemicals' },
-      { id: 'AGRO', name: 'Imperial Agro' },
-      { id: 'PACK', name: 'Imperial Flexipack' },
-      { id: 'SPC', name: 'SP Chemicals' }
+      { id: 'CHEM', name: 'Imperial Oilfield Chemicals Pvt. Ltd.', short: 'Oilfield Chemicals' },
+      { id: 'ICI', name: 'Imperial Chem Incorporation', short: 'Chem Incorporation' },
+      { id: 'AGRO', name: 'Imperial Agro', short: 'Agro' },
+      { id: 'SPC', name: 'SP Chemicals', short: 'SP Chemicals' },
+      { id: 'PACK', name: 'Imperial Flexipack', short: 'Flexipack' },
+      { id: 'BINC', name: 'Bhavin Incorporation', short: 'Bhavin Incorporation' }
     ],
     roles: {
       'Super Admin': ['*'],
@@ -44,7 +46,9 @@ function seed() {
       { id: 'U10', name: 'Chem Team', role: 'Company Login', salary: 0, divs: ['CHEM'] },
       { id: 'U11', name: 'Agro Team', role: 'Company Login', salary: 0, divs: ['AGRO'] },
       { id: 'U12', name: 'Spc Team', role: 'Company Login', salary: 0, divs: ['SPC'] },
-      { id: 'U13', name: 'Flexipack Team', role: 'Company Login', salary: 0, divs: ['PACK'] }
+      { id: 'U13', name: 'Flexipack Team', role: 'Company Login', salary: 0, divs: ['PACK'] },
+      { id: 'U14', name: 'Bhavin Inc Team', role: 'Company Login', salary: 0, divs: ['BINC'] },
+      { id: 'U15', name: 'ICI Team', role: 'Company Login', salary: 0, divs: ['ICI'] }
     ],
     products: [
       { id: 'P1', div: 'CHEM', name: 'Crude Oil Demulsifier', code: 'IMP-DM-210', alias: 'Surfactant Blend SB-210', unit: 'kg', price: 185, usd: 2.4, moq: 500, density: 0.96, haz: true, make: true },
@@ -56,21 +60,25 @@ function seed() {
       { id: 'P9', div: 'AGRO', name: 'Ammonium Thiosulphate Solution', code: 'IMP-ATS-60', alias: '', unit: 'L', price: 48, usd: 0.6, moq: 1000, density: 1.33, haz: false, make: true },
       { id: 'P10', div: 'AGRO', name: 'Ammonium Polysulfide Solution', code: 'IMP-APS-20', alias: 'Agro Sulphur Solution APS', unit: 'L', price: 70, usd: 0.88, moq: 500, density: 1.18, haz: true, make: true },
       { id: 'P5', div: 'PACK', name: 'Flexible Pouch 1 kg', code: 'IMP-FP-1K', alias: '', unit: 'pcs', price: 6.5, usd: 0.09, moq: 10000, density: 1, haz: false, make: true },
+      { id: 'P11', div: 'BINC', name: 'HDPE Woven Sack 50 kg', code: 'BI-WS-50', alias: '', unit: 'pcs', price: 14, usd: 0.17, moq: 5000, density: 1, haz: false, make: true },
       { id: 'P6', div: 'CHEM', name: 'H2S Scavenger', code: 'IMP-HS-404', alias: 'Treatment Chemical TC-404', unit: 'kg', price: 210, usd: 2.7, moq: 300, density: 1.08, haz: true, make: true }
     ],
     leads: [
       { id: 'L-1001', div: 'CHEM', company: 'Gulf Petro Services', person: 'Ahmed Khan', phone: '+971 50 112 3344', email: 'ahmed@gulfpetro.ae', country: 'UAE', source: 'IndiaMART', need: 'Demulsifier 5 MT', status: 'New', owner: 'U4', date: t },
       { id: 'L-1002', div: 'CHEM', company: 'Shree Refinery Pvt Ltd', person: 'Vikas Rao', phone: '+91 98250 11223', email: 'vikas@shreeref.in', country: 'India', source: 'TradeIndia', need: 'Corrosion inhibitor', status: 'Contacted', owner: 'U5', date: addDays(t, -1) },
       { id: 'L-1003', div: 'AGRO', company: 'GreenField Farms', person: 'Sunil Patil', phone: '+91 99099 77665', email: 'sunil@greenfield.in', country: 'India', source: 'Call-me button', need: 'Calcium thiosulphate 10 KL', status: 'New', owner: 'U4', date: t },
-      { id: 'L-1004', div: 'CHEM', company: 'Nile Oilfield Co', person: 'Omar Hassan', phone: '+20 100 555 8899', email: 'omar@nileoil.eg', country: 'Egypt', source: 'Website', need: 'H2S scavenger samples', status: 'Qualified', owner: 'U3', date: addDays(t, -3) }
+      { id: 'L-1004', div: 'CHEM', company: 'Nile Oilfield Co', person: 'Omar Hassan', phone: '+20 100 555 8899', email: 'omar@nileoil.eg', country: 'Egypt', source: 'Website', need: 'H2S scavenger samples', status: 'Qualified', owner: 'U3', date: addDays(t, -3) },
+      { id: 'L-1005', div: 'ICI', company: 'Kisan Agri Traders', person: 'Ramesh Bhalala', phone: '+91 98790 44521', email: 'ramesh@kisanagri.in', country: 'India', source: 'IndiaMART', need: 'Potassium thiosulphate 5 KL', status: 'New', owner: 'U5', date: t }
     ],
     inquiries: [
       { id: 'INQ-501', div: 'CHEM', company: 'Gulf Petro Services', email: 'ahmed@gulfpetro.ae', country: 'UAE', text: 'Need Crude Oil Demulsifier 5000 kg, CIF Jebel Ali', productId: 'P1', qty: 5000, unit: 'kg', status: 'Quoted', date: addDays(t, -2) },
-      { id: 'INQ-502', div: 'CHEM', company: 'Delta Paints', email: 'buy@deltapaints.in', country: 'India', text: 'Do you supply titanium dioxide pigment?', productId: null, qty: 0, unit: 'kg', status: 'Intro sent', date: addDays(t, -1) }
+      { id: 'INQ-502', div: 'CHEM', company: 'Delta Paints', email: 'buy@deltapaints.in', country: 'India', text: 'Do you supply titanium dioxide pigment?', productId: null, qty: 0, unit: 'kg', status: 'Intro sent', date: addDays(t, -1) },
+      { id: 'INQ-503', div: 'ICI', company: 'Kisan Agri Traders', email: 'ramesh@kisanagri.in', country: 'India', text: 'Rate for Potassium Thiosulphate 5000 L, delivery Rajkot', productId: 'P8', qty: 5000, unit: 'L', status: 'Quoted', date: t }
     ],
     orders: [
       { id: 'SO-2401', div: 'CHEM', client: 'Gulf Petro Services', country: 'UAE', export: true, currency: 'USD', productId: 'P1', qty: 5000, unit: 'kg', rate: 2.4, poNo: 'GPS/PO/7781', poReceived: true, approvedBy: '', terms: [{ pct: 30, days: 0 }, { pct: 70, days: 30 }], lc: true, date: addDays(t, -6), status: 'In production' },
-      { id: 'SO-2402', div: 'CHEM', client: 'Shree Refinery Pvt Ltd', country: 'India', export: false, currency: 'INR', productId: 'P2', qty: 1200, unit: 'L', rate: 160, poNo: '', poReceived: false, approvedBy: 'Jagruti', terms: [{ pct: 50, days: 0 }, { pct: 50, days: 15 }], lc: false, date: addDays(t, -2), status: 'Awaiting payment' }
+      { id: 'SO-2402', div: 'CHEM', client: 'Shree Refinery Pvt Ltd', country: 'India', export: false, currency: 'INR', productId: 'P2', qty: 1200, unit: 'L', rate: 160, poNo: '', poReceived: false, approvedBy: 'Jagruti', terms: [{ pct: 50, days: 0 }, { pct: 50, days: 15 }], lc: false, date: addDays(t, -2), status: 'Awaiting payment' },
+      { id: 'SO-2403', div: 'BINC', client: 'Shakti Fertilisers', country: 'India', export: false, currency: 'INR', productId: 'P11', qty: 20000, unit: 'pcs', rate: 14, poNo: 'SF/PO/1190', poReceived: true, approvedBy: 'Jagruti', terms: [{ pct: 50, days: 0 }, { pct: 50, days: 30 }], lc: false, date: addDays(t, -1), status: 'Awaiting payment' }
     ],
     payments: [],
     workorders: [],
@@ -81,6 +89,7 @@ function seed() {
       { code: 'RM-104', div: 'CHEM', name: 'Methanol', serial: 'RML-24-0095', unit: 'L', qty: 2200, min: 800, max: 5000, vendor: 'V3' },
       { code: 'RM-105', div: 'CHEM', name: 'Phosphonate (ATMP)', serial: 'RML-24-0077', unit: 'kg', qty: 300, min: 500, max: 2000, vendor: 'V2' },
       { code: 'PK-201', div: 'PACK', name: '200 L HDPE Drum', serial: 'PKG-24-0012', unit: 'pcs', qty: 40, min: 50, max: 300, vendor: 'V4' },
+      { code: 'BI-RM-01', div: 'BINC', name: 'HDPE Granules (woven grade)', serial: 'BIG-26-0031', unit: 'kg', qty: 2400, min: 1500, max: 8000, vendor: 'V5' },
       { code: 'PK-202', div: 'PACK', name: 'Laminated Roll 12 micron', serial: 'PKG-24-0015', unit: 'kg', qty: 900, min: 300, max: 2000, vendor: 'V5' },
       { code: 'RM-301', div: 'AGRO', name: 'Hydrated Lime', serial: 'RML-24-0101', unit: 'kg', qty: 6000, min: 4000, max: 20000, vendor: 'V3' },
       { code: 'RM-302', div: 'AGRO', name: 'Sulphur Powder', serial: 'RML-24-0104', unit: 'kg', qty: 2500, min: 5000, max: 25000, vendor: 'V3' },
@@ -114,7 +123,8 @@ function seed() {
       { id: 'M2', div: 'CHEM', name: 'Blending Vessel B-2', last: addDays(t, -20), every: 45, avgHrs: 3, avgCost: 7000, log: [] },
       { id: 'M3', div: 'CHEM', name: 'Drum Filling Line', last: addDays(t, -88), every: 90, avgHrs: 4, avgCost: 9500, log: [] },
       { id: 'M5', div: 'AGRO', name: 'Thiosulphate Reactor (Agro, 1500 MT/month)', last: addDays(t, -35), every: 45, avgHrs: 8, avgCost: 22000, log: [] },
-      { id: 'M4', div: 'PACK', name: 'Pouch Laminator (Flexipack)', last: addDays(t, -10), every: 30, avgHrs: 5, avgCost: 12000, log: [] }
+      { id: 'M4', div: 'PACK', name: 'Pouch Laminator (Flexipack)', last: addDays(t, -10), every: 30, avgHrs: 5, avgCost: 12000, log: [] },
+      { id: 'M6', div: 'BINC', name: 'Circular Loom CL-4 (Bhavin Inc.)', last: addDays(t, -25), every: 30, avgHrs: 4, avgCost: 8500, log: [] }
     ],
     tasks: [
       { id: 'T1', user: 'U4', date: t, title: 'Follow up Gulf Petro: 70% balance', done: false, tag: 'U8' },
@@ -297,7 +307,14 @@ const uname = id => (S.users.find(u => u.id === id) || {}).name || '-';
 const prod = id => S.products.find(p => p.id === id) || {};
 const rm = code => S.inventory.find(i => i.code === code) || { name: code, unit: '' };
 const divName = id => (S.divisions.find(d => d.id === id) || {}).name || 'Group';
-const inDiv = r => S.division === 'all' || !r.div || r.div === S.division;
+// Imperial Chem Incorporation shares all of Imperial Agro's data except marketing (leads, inquiries).
+const CO_GROUP = { ICI: 'AGRO' };
+const grpOf = d => CO_GROUP[d] || d;
+// Companies sharing data with `base`, the base company first.
+const groupCos = base => S.divisions.filter(x => grpOf(x.id) === base).sort((a, b) => (b.id === base) - (a.id === base));
+const packCo = d => d === 'PACK' || d === 'BINC'; // Bhavin Incorporation follows the Flexipack flow
+const inDiv = r => S.division === 'all' || !r.div || grpOf(r.div) === grpOf(S.division);
+const inMkt = r => S.division === 'all' || !r.div || r.div === S.division;
 const can = page => { const p = S.roles[me().role] || []; if (S.division !== 'all' && page !== 'dashboard' && page !== 'admin' && !divHas(S.division, page)) return false; return p.includes('*') || p.includes(page); };
 const lowStock = () => S.inventory.filter(i => inDiv(i) && i.qty < i.min);
 const paidFor = o => S.payments.filter(p => p.order === o && p.status === 'Received').reduce((a, p) => a + p.amount, 0);
@@ -381,11 +398,11 @@ PAGES.dashboard = () => {
   const low = lowStock();
   const blocked = wos.filter(w => w.stage >= 4 && !w.invoiced);
   const dueM = S.machines.filter(m => addDays(m.last, m.every) <= addDays(today(), 7));
-  const leadsBySrc = {}; S.leads.filter(inDiv).forEach(l => leadsBySrc[l.source] = (leadsBySrc[l.source] || 0) + 1);
+  const leadsBySrc = {}; S.leads.filter(inMkt).forEach(l => leadsBySrc[l.source] = (leadsBySrc[l.source] || 0) + 1);
   const maxL = Math.max(1, ...Object.values(leadsBySrc));
   return `
   <div class="grid g4">
-    ${kpi('target', S.leads.filter(inDiv).length, 'Open leads')}
+    ${kpi('target', S.leads.filter(inMkt).length, 'Open leads')}
     ${kpi('file-text', orders.length, 'Sales orders')}
     ${kpi('factory', wos.filter(w => w.stage < 5).length, 'Work orders in progress')}
     ${kpi('wallet', inr(pending), 'Payments pending (INR eq.)')}
@@ -414,7 +431,7 @@ const kpi = (ic, v, l) => `<div class="card kpi"><i class="ic" data-lucide="${ic
 
 /* Leads */
 PAGES.leads = () => {
-  const leads = S.leads.filter(inDiv);
+  const leads = S.leads.filter(inMkt);
   return `<div class="toolbar">
     <button class="btn p" onclick="leadForm()">+ Add lead</button>
     <button class="btn" onclick="fetchLeads()">⤓ Auto-fetch (IndiaMART / TradeIndia)</button>
@@ -459,7 +476,7 @@ function leadToInq(id) {
 /* Inquiries */
 PAGES.inquiries = () => `<div class="toolbar"><button class="btn p" onclick="inquiryForm()">+ New inquiry (paste mail)</button><div class="sp"></div></div>
   <div class="tw"><table class="tbl"><tr><th>ID</th><th>Date</th><th>Customer</th><th>Inquiry</th><th>Match</th><th>Status</th><th></th></tr>
-  ${S.inquiries.filter(inDiv).map(q => `<tr><td>${q.id}</td><td>${q.date}</td><td><b>${esc(q.company)}</b><div class="muted small">${esc(q.email)} · ${esc(q.country)}</div></td><td>${esc(q.text)}</td>
+  ${S.inquiries.filter(inMkt).map(q => `<tr><td>${q.id}</td><td>${q.date}</td><td><b>${esc(q.company)}</b><div class="muted small">${esc(q.email)} · ${esc(q.country)}</div></td><td>${esc(q.text)}</td>
   <td>${q.productId ? `<span class="pill green"><i data-lucide="check"></i> ${prod(q.productId).name}</span>` : '<span class="pill grey">Not in our range</span>'}</td><td>${statusPill(q.status)}</td>
   <td class="row"><button class="btn sm" onclick="showMail('${q.id}')">View mail</button>${q.productId ? `<button class="btn sm p" onclick="orderForm('${q.id}')">Create PO / SO</button>` : ''}</td></tr>`).join('')}</table></div>`;
 function inquiryForm(pre = {}) {
@@ -611,7 +628,8 @@ const DEFAULT_FLOW = [
   { name: 'Ready for dispatch', kind: 'ship', info: '', checks: ['Transport confirmed', 'CHA finalised (export)', 'Customer dispatch message sent'] },
   { name: 'Dispatched', kind: 'final', info: '', checks: ['Dispatch photos uploaded', 'LR / BL copy received'] }
 ];
-const flowFor = div => JSON.parse(JSON.stringify((S.workflows || {})[div] || DEFAULT_FLOW));
+const flowKey = div => grpOf(div);
+const flowFor = div => { const w = S.workflows || {}, k = flowKey(div); return JSON.parse(JSON.stringify(w[k] || (k === 'BINC' && w.PACK) || DEFAULT_FLOW)); };
 const flowOf = w => w.flow || DEFAULT_FLOW;
 const lastStage = w => flowOf(w).length - 1;
 const stageName = w => (flowOf(w)[w.stage] || {}).name || '';

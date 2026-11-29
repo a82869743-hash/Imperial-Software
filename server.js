@@ -88,20 +88,24 @@ function canWrite(user, key) {
    Records in these lists carry a company code (div). A login locked to some companies only receives their records,
    and a save from it keeps the other companies' records untouched on the server. Records with no company stay shared. */
 const DIV_KEYS = ['leads', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'formulations', 'samples', 'pos', 'invoices', 'machines'];
+// Companies that share every list except marketing (one GST number, one production): Imperial Chem Incorporation uses Imperial Agro's data.
+const CO_GROUP = { ICI: 'AGRO' }, MKT_KEYS = ['leads', 'inquiries'];
+const grp = d => CO_GROUP[d] || d;
+const canSee = (divs, key, d) => divs.includes(d) || (!MKT_KEYS.includes(key) && divs.some(x => grp(x) === grp(d)));
 const userDivs = u => String(u.divs || '').split(',').map(x => x.trim()).filter(Boolean);
 function scopeValue(user, key, value) {
   const divs = userDivs(user);
   if (!divs.length || !Array.isArray(value)) return value;
   if (key === 'divisions') return value.filter(d => divs.includes(d.id));
   if (!DIV_KEYS.includes(key)) return value;
-  return value.filter(r => !r || !r.div || divs.includes(r.div));
+  return value.filter(r => !r || !r.div || canSee(divs, key, r.div));
 }
 // Full list to store after a locked login saves its part.
 function mergeScoped(user, key, incoming, current) {
   const divs = userDivs(user);
   if (!divs.length || !DIV_KEYS.includes(key) || !Array.isArray(incoming)) return { value: incoming };
-  if (incoming.some(r => r && r.div && !divs.includes(r.div))) return { error: 'You can only save records for your own company' };
-  const hidden = (Array.isArray(current) ? current : []).filter(r => r && r.div && !divs.includes(r.div));
+  if (incoming.some(r => r && r.div && !canSee(divs, key, r.div))) return { error: 'You can only save records for your own company' };
+  const hidden = (Array.isArray(current) ? current : []).filter(r => r && r.div && !canSee(divs, key, r.div));
   return { value: [...incoming, ...hidden] };
 }
 const seesSalary = u => ['Super Admin', 'HR', 'Accounts'].includes(u.role);

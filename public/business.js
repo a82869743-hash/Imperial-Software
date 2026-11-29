@@ -3,7 +3,9 @@
 
 /* ---------- Company details, WhatsApp/email channels, payment defaults ---------- */
 const ST = () => (S.settings && !Array.isArray(S.settings) ? S.settings : (S.settings = {}));
-const coCfg = div => Object.assign({ legal: divName(div), gstin: '', pan: '', addr: 'Baska, Halol, Panchmahal, Gujarat 389350', state: 'Gujarat', stateCode: '24', phone: '', email: '', bank: '', acc: '', ifsc: '', prefix: div, lut: '' }, (ST().companies || {})[div] || {});
+const coCfg = div => Object.assign({ legal: divName(div), gstin: '', pan: '', addr: 'Baska, Halol, Panchmahal, Gujarat 389350', state: 'Gujarat', stateCode: '24', phone: '', email: '', bank: '', acc: '', ifsc: '', prefix: div, lut: '' }, coShared(div), (ST().companies || {})[div] || {});
+// A company in a shared group takes the GST number, address and bank of its group; name and prefix stay its own.
+function coShared(div) { if (div === grpOf(div)) return {}; const { legal, prefix, phone, email, ...rest } = (ST().companies || {})[grpOf(div)] || {}; return rest; }
 function setCo(div, k, v) { const s = ST(); s.companies = { ...(s.companies || {}), [div]: { ...coCfg(div), [k]: String(v).trim() } }; save(); }
 const CH_ROLES = ['Sales', 'Accounts', 'Production', 'Dispatch', 'Purchase', 'HR'];
 const chCfg = (div, role) => (((ST().channels || {})[div] || {})[role]) || {};
@@ -19,8 +21,10 @@ const GSTIN_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 function companyTab() {
   const f = (d, k, label, cls = '') => `<label class="${cls}">${label}<input value="${esc(coCfg(d)[k])}" onchange="setCo('${d}','${k}',this.value)"></label>`;
-  return `<p class="muted small">Printed on invoices, quotations and certificates. Each company has its own GST registration and invoice series.</p>
-  <div class="grid g2">${S.divisions.map(d => `<div class="card flat"><h3>${esc(d.name)}</h3><div class="form">
+  return `<p class="muted small">Printed on invoices, quotations and certificates. Each GST number has its own invoice series. Imperial Chem Incorporation uses Imperial Agro's GST number, so both share one series.</p>
+  <div class="grid g2">${S.divisions.map(d => d.id !== grpOf(d.id) ? `<div class="card flat"><h3>${esc(d.name)}</h3><div class="form">
+    ${f(d.id, 'legal', 'Name on invoices', 'full')}${f(d.id, 'prefix', 'Invoice prefix')}${f(d.id, 'phone', 'Phone')}${f(d.id, 'email', 'Email', 'full')}
+    <p class="muted small full">GST number, PAN, address and bank come from ${esc(coName(grpOf(d.id)))}.</p></div></div>` : `<div class="card flat"><h3>${esc(d.name)}</h3><div class="form">
     ${f(d.id, 'legal', 'Legal name', 'full')}${f(d.id, 'gstin', 'GSTIN')}${f(d.id, 'pan', 'PAN')}${f(d.id, 'addr', 'Registered address', 'full')}
     <label>State<select onchange="setCo('${d.id}','state',this.value.slice(3));setCo('${d.id}','stateCode',this.value.slice(0,2))">${stateOpts(coCfg(d.id).stateCode + ' ' + coCfg(d.id).state)}</select></label>${f(d.id, 'prefix', 'Invoice prefix')}
     ${f(d.id, 'phone', 'Phone')}${f(d.id, 'email', 'Email')}${f(d.id, 'bank', 'Bank name')}${f(d.id, 'acc', 'Account number')}${f(d.id, 'ifsc', 'IFSC')}${f(d.id, 'lut', 'LUT / bond no. (export)')}
@@ -131,7 +135,7 @@ async function saveInvoice(woId) {
   if (f.gstin && !GSTIN_RE.test(f.gstin)) return toast('Buyer GSTIN looks wrong (15 characters)');
   if (!f.hsn) return toast('Enter the HSN code');
   $('#ivsave').disabled = true;
-  const [a, b] = fyOf(f.date), series = `INV-${f.div}-${a}${b}`;
+  const [a, b] = fyOf(f.date), series = `INV-${grpOf(f.div)}-${a}${b}`; // one series per GST number
   const r = await api('/api/reserve', { prefix: series, count: 1 }).catch(e => { toast(e.message || 'Could not get an invoice number'); });
   if (!r) { $('#ivsave').disabled = false; return; }
   const no = `${coCfg(f.div).prefix}/${a}-${b}/${String(r.from).padStart(4, '0')}`;
@@ -298,9 +302,20 @@ function migrate() {
   const spc = S.divisions.find(d => d.id === 'SPC'); if (spc && /to confirm/i.test(spc.name)) spc.name = 'SP Chemicals';
   ST().mig1 = 1;
 }
+// Six companies: Imperial Chem Incorporation (shares Agro's data) and Bhavin Incorporation (Flexipack flow).
+function migrateCompanies() {
+  if (me().role !== 'Super Admin' || ST().mig2) return;
+  const want = seed().divisions;
+  want.forEach((w, i) => {
+    const d = S.divisions.find(x => x.id === w.id);
+    if (!d) S.divisions.splice(Math.min(i, S.divisions.length), 0, { ...w });
+    else { if (!d.short) d.short = w.short; if (d.id === 'CHEM' && d.name === 'Imperial Oilfield Chemicals') d.name = w.name; }
+  });
+  ST().mig2 = 1; save();
+}
 const _goB = go;
 go = function () {
-  if (S && S.user && me()) { if (!Array.isArray(S.invoices)) S.invoices = []; migrate(); rollActivity(); }
+  if (S && S.user && me()) { if (!Array.isArray(S.invoices)) S.invoices = []; migrate(); migrateCompanies(); rollActivity(); }
   _goB(); lockView();
 };
 // Keep a few document numbers ready once signed in, so a new record never waits for (or misses) the server.
