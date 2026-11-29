@@ -1,3 +1,5 @@
 node_modules/
 data/
 .env
+tally-connector/connector.env
+tally-connector/sent.json
