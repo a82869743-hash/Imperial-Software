@@ -461,7 +461,7 @@ if (process.env.BACKUPS !== 'off') { setTimeout(backupNow, 60e3).unref(); setInt
 
 /* Alerts, phone notifications, WhatsApp and client messages (messaging.js). */
 const { T } = require('./messages');
-const MSG = require('./messaging')({ app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET });
+const MSG = require('./messaging')({ app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET, canWrite, putKV, UPLOADS });
 onDataChange = MSG.onDataChange;
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));

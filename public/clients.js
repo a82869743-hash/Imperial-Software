@@ -150,7 +150,7 @@ const EXPORTS = {
   leads: () => [S.leads, l => ({ ID: l.id, Date: l.date, Company: l.company, Person: l.person, Phone: l.phone, Email: l.email, Country: l.country, Source: l.source, Need: l.need, Status: l.status, Owner: uname(l.owner) })],
   orders: () => [S.orders, o => ({ Order: o.id, Date: o.date, Client: o.client, Country: o.country, Product: prod(o.productId).name, Quantity: o.qty, Unit: o.unit, Rate: o.rate, Currency: o.currency, Value: orderTotal(o), 'Client PO': o.poNo, Status: o.status, Export: o.export ? 'Yes' : 'No' })],
   payments: () => [S.payments, p => ({ Order: p.order, Client: p.client, Instalment: p.label, Amount: p.amount, Currency: p.currency, Due: p.due, Status: p.status, 'Received on': p.paidOn, Reminders: p.reminders })],
-  invoices: () => [S.invoices, v => ({ Invoice: v.id, Date: v.date, Buyer: v.client, GSTIN: v.gstin, State: v.state, HSN: v.hsn, Description: v.desc, Quantity: v.qty, Unit: v.unit, Rate: v.rate, Currency: v.currency, Taxable: v.taxable, GST: v.tax, Total: v.total, IRN: (v.einv || {}).irn || v.irn, Status: v.status })],
+  invoices: () => [S.invoices, v => ({ Invoice: v.id, Date: v.date, Buyer: v.client, GSTIN: v.gstin, State: v.state, HSN: v.hsn, Description: v.desc, Quantity: v.qty, Unit: v.unit, Rate: v.rate, Currency: v.currency, Taxable: v.taxable, GST: (v.cgst || 0) + (v.sgst || 0) + (v.igst || 0), Total: v.total, IRN: (v.einv || {}).irn || v.irn, 'E-invoice sent': ((v.einv || {}).sent || {}).at ? ((v.einv || {}).sent.at).slice(0, 10) : '', Status: v.status })],
   inventory: () => [S.inventory, i => ({ Code: i.code, Material: i.name, 'Lot / serial': i.serial, Quantity: i.qty, Unit: i.unit, Minimum: i.min, Maximum: i.max })]
 };
 async function exportXlsx(page) {

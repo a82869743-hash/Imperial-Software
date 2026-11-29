@@ -211,6 +211,36 @@ module.exports = function messaging(ctx) {
     res.json({ ok: true });
   });
 
+  /* ---------- E-invoice to the client: WhatsApp document + mail ---------- */
+  db.exec('CREATE TABLE IF NOT EXISTS doc_links (token TEXT PRIMARY KEY, file TEXT, expires INTEGER)');
+  // A private link WhatsApp can fetch the PDF from (30 days).
+  app.get('/d/:token', (req, res) => {
+    const r = db.prepare('SELECT * FROM doc_links WHERE token = ? AND expires > ?').get(String(req.params.token), Date.now());
+    if (!r) return res.sendStatus(404);
+    res.sendFile(require('path').join(ctx.UPLOADS, r.file), { headers: { 'Cache-Control': 'private, max-age=3600' } }, e => e && res.sendStatus(404));
+  });
+  app.post('/api/einvoice/send', auth, (req, res) => {
+    if (!ctx.canWrite(req.user, 'invoices')) return res.status(403).json({ error: 'This login cannot send invoices' });
+    const list = getKV('invoices', []), v = list.find(x => x.id === req.body.no);
+    if (!v || !v.einv || !v.einv.file) return res.status(400).json({ error: 'Upload the e-invoice first' });
+    if (userDivs(req.user).length && !canSee(userDivs(req.user), 'invoices', v.div)) return res.status(403).json({ error: 'Not your company' });
+    const phone = String(req.body.phone || '').trim(), email = String(req.body.email || '').trim();
+    if (!phone && !email) return res.status(400).json({ error: 'Enter the client WhatsApp number or email' });
+    const file = v.einv.file.replace(/^\/files\//, '');
+    if (!/^[a-f0-9]{32}\.[a-z0-9]+$/.test(file)) return res.status(400).json({ error: 'Bad file' });
+    const token = crypto.randomBytes(18).toString('base64url');
+    db.prepare('INSERT INTO doc_links VALUES (?,?,?)').run(token, file, Date.now() + 30 * 864e5);
+    const base = process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`;
+    const co = ((getKV('settings', {}).companies || {})[v.div] || {}).legal || (getKV('divisions', []).find(d => d.id === v.div) || {}).name || 'Imperial Group';
+    const vars = { client: v.client, no: v.id, date: v.date, amount: money(v.total, v.currency), irn: v.einv.irn || '', company: co };
+    const text = T('en', 'client_einvoice', vars);
+    const wa = phone ? queueWA({ phone, name: v.client, kind: 'einvoice', text, doc: base + '/d/' + token }) : null;
+    const mail = email ? queueMail({ div: v.div, to: email, subject: T('en', 'client_einvoice_subject', vars), body: text, attach: '/files/' + file }) : null;
+    v.einv.sent = { at: new Date().toISOString(), by: req.user.name, phone: phone || '', email: email || '', wa: wa ? 'queued' : '', mail: mail ? 'queued' : '' };
+    ctx.putKV('invoices', list, req.user.id);
+    res.json({ ok: true, sent: v.einv.sent });
+  });
+
   /* ---------- Settings for my alerts; outbox for the main login ---------- */
   app.get('/api/prefs', auth, (req, res) => res.json({ ...prefsOf(req.user.id), push: !!db.prepare('SELECT 1 FROM push_subs WHERE user_id = ?').get(req.user.id), waLive: WA_LIVE }));
   app.post('/api/prefs', auth, (req, res) => {

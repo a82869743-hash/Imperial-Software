@@ -26,7 +26,7 @@ const M = {
     client_sample_subject: 'Your sample from Imperial is on its way',
     client_sample_sent: 'Dear {client}, your sample of {product} has been sent by {courier}, docket number {docket}. Reference {id}. Thank you, Imperial Group.',
     client_einvoice_subject: 'E-invoice {no} from {company}',
-    client_einvoice: 'Dear {client}, please find e-invoice {no} dated {date} for {amount}. IRN {irn}. Thank you, {company}.'
+    client_einvoice: 'Dear {client}, please find e-invoice {no} dated {date} for {amount}. IRN {irn}. Thank you, {company}'
   },
   hi: {
     order_new: 'नया ऑर्डर {id}, {client} से: {qty} {unit} {product}, मूल्य {value}।',
