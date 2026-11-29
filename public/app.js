@@ -1060,7 +1060,7 @@ PAGES.attendance = () => {
     <p class="muted small">Allowed only within 100 m of the office / plant, with a live selfie. Rule: the first extra 30 min after the shift is not paid; every further 30-minute block is added to salary.</p></div>
   <div class="card"><h3>Leave requests<span class="sp"></span><button class="btn sm" onclick="leaveForm()">+ Apply</button></h3>
     ${S.leaves.map(l => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1"><b>${uname(l.user)}</b> ${l.from} → ${l.to}<div class="muted small">${esc(l.reason)}</div></span>${statusPill(l.status)}
-    ${isHR && l.status === 'Pending' ? `<button class="btn sm g" onclick="S.leaves.find(x=>x.id==='${l.id}').status='Approved';rerender()">Approve</button><button class="btn sm r" onclick="S.leaves.find(x=>x.id==='${l.id}').status='Rejected';rerender()">Reject</button>` : ''}</div>`).join('')}
+    ${isHR && l.status === 'Pending' ? `<button class="btn sm g" onclick="approveLeave('${l.id}')">Approve</button><button class="btn sm r" onclick="(()=>{const l=S.leaves.find(x=>x.id==='${l.id}');l.status='Rejected';l.by=me().name;notify(l.user,'Your leave '+l.from+' to '+l.to+' was not approved');logA('Leave of '+uname(l.user)+' rejected');save();rerender()})()">Reject</button>` : ''}</div>`).join('')}
     <h3 style="margin-top:16px">Holidays<span class="sp"></span>${isHR ? `<button class="btn sm" onclick="(()=>{const n=prompt('Holiday name');const d=prompt('Date (YYYY-MM-DD)',today());if(n&&d){S.holidays.push({name:n,date:d});rerender()}})()">+ Add</button>` : ''}</h3>
     ${S.holidays.map(h => `<div class="small"><i data-lucide="calendar"></i> ${h.date}: ${esc(h.name)}</div>`).join('')}</div></div>
   <div class="card" style="margin-top:16px"><h3>Attendance register & OT</h3><div class="tw"><table class="tbl"><tr><th>Date</th><th>Employee</th><th>In</th><th>Out</th><th>Location</th><th>Selfie</th><th>Extra time</th><th>Paid OT</th><th>OT amount</th></tr>
@@ -1078,7 +1078,7 @@ function checkIn() { locate(g => { S.attendance.push({ user: S.user, date: today
 function checkOut() { const a = S.attendance.find(a => a.user === S.user && a.date === today()); a.out = hhmm(); toast('Checked out'); rerender(); }
 function leaveForm() {
   modal('Apply for leave', `<div class="form"><label>From<input id="lf" type="date" value="${today()}"></label><label>To<input id="lt" type="date" value="${today()}"></label><label class="full">Reason<input id="lr"></label></div>`,
-    `<button class="btn p" onclick="(()=>{S.leaves.unshift({id:uid('LV'),user:S.user,from:val('lf'),to:val('lt'),reason:val('lr'),status:'Pending'});closeModal();rerender()})()">Submit to HR</button>`);
+    `<button class="btn p" onclick="(()=>{if(!val('lr').trim()||val('lt')<val('lf'))return toast('Give a reason and an end date on or after the start');S.leaves.unshift({id:uid('LV'),user:S.user,from:val('lf'),to:val('lt'),reason:val('lr'),status:'Pending'});closeModal();save();rerender();toast('Sent to HR')})()">Submit to HR</button>`);
 }
 
 /* Training */

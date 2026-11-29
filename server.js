@@ -77,7 +77,7 @@ const MODULE_KEYS = {
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
   settings: ['workflows', 'templates', 'settings'], mail: []
 };
-const COMMON = ['notifs', 'log', 'tasks', 'activity', 'attendance', 'leaves', 'results'];
+const COMMON = ['notifs', 'log', 'tasks', 'activity', 'leaves', 'results']; // attendance: only through check-in / check-out (attendance.js) or HR
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
 function rolePages(role) {
   if (role === 'Super Admin') return ['*'];
@@ -264,6 +264,7 @@ app.put('/api/data/:key', auth, (req, res) => {
   const key = req.params.key;
   if (!KEYS.includes(key)) return res.status(404).json({ error: 'Unknown data' });
   if (!canWrite(req.user, key)) return res.status(403).json({ error: 'Your role cannot change ' + key });
+  if (key === 'attendance' && !(req.user.role === 'Super Admin' || hasFeat(req.user, 'approveLeave'))) return res.status(403).json({ error: 'Check in and out with the buttons on the Attendance page' });
   const cur = db.prepare('SELECT version, value FROM kv WHERE key = ?').get(key);
   if (cur && req.body.base !== undefined && req.body.base !== cur.version) return res.status(409).json({ value: scoped(req.user, key, JSON.parse(cur.value)), version: cur.version });
   const m = mergeScoped(req.user, key, req.body.value, cur && JSON.parse(cur.value));
@@ -502,6 +503,7 @@ require('./mail')(MSG_CTX);
 require('./tally')(MSG_CTX);
 MSG_CTX.reserve = reserve;
 require('./leadsync')(MSG_CTX);
+require('./attendance')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 // Clean shutdown so the database is closed properly on restarts and deploys.
