@@ -207,7 +207,7 @@ function productSticker(id) {
     ${p.haz ? '<div class="pill red" style="margin-top:6px">HAZARDOUS</div>' : ''}</div></div></div>`,
     `<button class="btn" onclick="closeModal()">Close</button><button class="btn p" onclick="printArea()"><i data-lucide="printer"></i> Print</button>`);
 }
-const scanPage = q => {
+let scanPage = q => {
   const i = S.inventory.find(x => x.qr === q), p = S.products.find(x => x.qr === q);
   if (i) { const used = S.workorders.filter(w => (w.lotsUsed || []).some(l => l.code === i.code));
     return `<div class="card"><h3>${esc(i.code)} · ${esc(i.name)}</h3><div class="grid g4">${kpi('package', i.qty + ' ' + i.unit, 'In stock')}${kpi('tag', esc(i.serial), 'Current lot')}${kpi('arrow-down', i.min, 'Minimum')}${kpi('factory', used.length, 'Work orders used in')}</div>

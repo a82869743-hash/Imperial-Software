@@ -379,7 +379,7 @@ const tplFeats = role => (S.roleFeats || {})[role] ?? DEFAULT_FEATS[role] ?? [];
 const pagesOf = u => u.role === 'Super Admin' ? ['*'] : u.mods || S.roles[u.role] || [];
 const featsOf = u => u.role === 'Super Admin' ? ['*'] : u.feats || tplFeats(u.role);
 const hasFeat = f => { const l = featsOf(me()); return l.includes('*') || l.includes(f); };
-const can = page => { const p = pagesOf(me()); if (S.division !== 'all' && page !== 'dashboard' && page !== 'admin' && !divHas(S.division, page)) return false; return p.includes('*') || p.includes(page); };
+const can = page => { if (page === 'scan') return true; const p = pagesOf(me()); if (S.division !== 'all' && page !== 'dashboard' && page !== 'admin' && !divHas(S.division, page)) return false; return p.includes('*') || p.includes(page); };
 const lowStock = () => S.inventory.filter(i => inDiv(i) && i.qty < i.min);
 const paidFor = o => S.payments.filter(p => p.order === o && p.status === 'Received').reduce((a, p) => a + p.amount, 0);
 const orderTotal = o => o.qty * o.rate;
@@ -808,6 +808,7 @@ function woDetail(w) {
       ${w.delivery ? `<div class="alert ${w.delivery.ok ? 'ok' : 'err'}">${w.delivery.ok ? 'Delivered successfully' : 'Rejected: ' + esc(w.delivery.reason) + ' → Action: ' + w.delivery.action}</div>` :
         w.stage < lastStage(w) ? `<div class="muted small">Available once the order reaches the last stage (${esc((flowOf(w)[lastStage(w)] || {}).name || 'Dispatched')}).</div>` : `<div class="row"><button class="btn sm g" onclick="deliver('${w.id}',true)">Delivered <i data-lucide="check"></i></button><button class="btn sm r" onclick="deliver('${w.id}',false)">Rejected…</button></div>`}
     </div><div>
+      <button class="btn sm" style="margin-bottom:10px" onclick="batchSticker('${w.id}')"><i data-lucide="qr-code"></i> Batch sticker for the shipment</button>
       <h3>Dispatch photos</h3><input type="file" accept="image/*" multiple onchange="addPhotos('${w.id}',this.files)">
       <div class="photos" style="margin-top:10px">${w.photos.map(ph => `<div class="photo">${ph.src ? `<img src="${ph.src}">` : '<div class="ph"><i data-lucide="camera"></i></div>'}<div class="c">${ph.date}<br>${esc(w.client)}</div></div>`).join('')}</div>
       

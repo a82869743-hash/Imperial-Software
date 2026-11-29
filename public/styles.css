@@ -708,3 +708,23 @@ body.lang-in,body.lang-in button,body.lang-in input,body.lang-in select,body.lan
 .btn.p,.btn.p:hover,.btn.p:focus,.btn.p:active,.attn:hover .btn.p,a.btn.p:hover,.btn.p svg.lucide,.btn.p:hover svg.lucide{color:#fff!important}
 .attn:hover .btn.p{border-color:transparent;opacity:1}
 .terms{display:grid;gap:8px}.terms-t td,.terms-t th{padding:6px 8px}.terms-t input{width:110px}.terms-t input[readonly]{background:#f6f8fb;color:var(--ink-2)}
+
+/* ---------- Stickers and printing (same page, no pop-up) ---------- */
+#printSheet{display:none}
+.stk-prev{display:grid;justify-items:center;gap:8px}
+.stk-l{display:flex;align-items:center;gap:12px;border:1px dashed var(--blue-200,#bcd0f3);border-radius:10px;padding:12px 16px;background:#fff}
+.stk-l svg{width:110px;height:110px}.stk-l .ps-code{font:800 16px Manrope,sans-serif;letter-spacing:.02em;color:#000}
+table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-transform:none;letter-spacing:0;font-size:13px}
+@media print{
+  body.printing>*:not(#printSheet){display:none!important}
+  body.printing #printSheet{display:block!important}
+  #printSheet{background:#fff;color:#000}
+  #printSheet .ps-l{box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.5mm;padding:1.5mm;overflow:hidden;page-break-after:always;break-after:page}
+  #printSheet .ps-l.row-l{flex-direction:row;gap:2.5mm}
+  #printSheet .ps-l.free{display:block;padding:0}
+  #printSheet .ps-code{font-family:Manrope,Arial,sans-serif;font-weight:800;color:#000;word-break:break-all;line-height:1.15}
+  #printSheet.sheet .ps-grid{display:grid;grid-template-columns:repeat(3,70mm);grid-auto-rows:37.1mm}
+  #printSheet.sheet .ps-l{page-break-after:auto;break-after:auto}
+  #printSheet svg{flex:none}
+}
+@media print{body.printing #printSheet,body.printing #printSheet *{visibility:visible!important}body.printing{background:#fff!important}}
