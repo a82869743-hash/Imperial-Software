@@ -628,11 +628,45 @@ function orderForm(inqId) {
     <label>PO unit<select id="ou" onchange="checkUnits()"><option ${q.unit === 'kg' ? 'selected' : ''}>kg</option><option ${q.unit === 'L' ? 'selected' : ''}>L</option><option>pcs</option></select></label>
     <div class="full" id="unitMsg"></div>
     <label>Rate per selected unit<input id="or" type="number" step="0.01"></label><label>Client PO number<input id="opo" placeholder="Leave blank if no PO received"></label>
-    <label class="full">Payment terms (custom split, e.g. 50/50, 100, 70/30, 30/70, 30/40/30)<input id="ot" value="50/50" placeholder="30/70"></label>
-    <label class="full">Days for each instalment (comma separated)<input id="odays" value="0,30"></label>
+    <div class="full" id="otermsBox"></div>
     <label class="chk"><input type="checkbox" id="olc" ${exp ? 'checked' : ''}> Letter of credit (export)</label></div>`,
     `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn p" onclick="saveOrder('${inqId || ''}')">Save order</button>`);
-  checkUnits();
+  checkUnits(); termsUI('50/50');
+}
+/* Payment terms: a standard split from the list, or a custom one. One row per instalment with its share and the
+   number of days after the order date. Saved only if the shares add up to exactly 100 and the days go up. */
+const TERM_PRESETS = { '100': [[100, 0]], '50/50': [[50, 0], [50, 30]], '30/70': [[30, 0], [70, 30]], '70/30': [[70, 0], [30, 30]], '40/60': [[40, 0], [60, 30]], '30/40/30': [[30, 0], [40, 30], [30, 60]], '100 credit': [[100, 30]] };
+const TERM_LABEL = { '100': '100% advance', '100 credit': '100% on credit', custom: 'Custom split' };
+function termsUI(preset, rows) {
+  rows = rows || (TERM_PRESETS[preset] || TERM_PRESETS['50/50']).map(([pct, days]) => ({ pct, days }));
+  const custom = preset === 'custom';
+  $('#otermsBox').innerHTML = `<div class="terms"><label>Payment terms<select id="otp" onchange="termsUI(this.value, this.value === 'custom' ? termRows() : null)">${[...Object.keys(TERM_PRESETS), 'custom'].map(k => `<option value="${k}" ${k === preset ? 'selected' : ''}>${TERM_LABEL[k] || k.replace(/\//g, ' / ')}</option>`).join('')}</select></label>
+    <table class="tbl terms-t"><tr><th>Instalment</th><th>Share %</th><th>Days after order</th><th></th></tr>
+    ${rows.map((r, i) => `<tr><td>${i + 1}</td><td><input type="number" class="tpct" min="1" max="100" step="5" value="${r.pct}" ${custom ? '' : 'readonly'} oninput="termsCheck()" aria-label="Share of instalment ${i + 1}"></td>
+      <td><input type="number" class="tday" min="0" max="365" step="1" value="${r.days}" oninput="termsCheck()" aria-label="Days for instalment ${i + 1}"></td>
+      <td>${custom && rows.length > 1 ? `<button type="button" class="btn sm" onclick="termsUI('custom', termRows().filter((x, j) => j !== ${i}))" aria-label="Remove instalment ${i + 1}"><i data-lucide="x"></i></button>` : ''}</td></tr>`).join('')}</table>
+    ${custom && rows.length < 6 ? `<button type="button" class="btn sm" onclick="termsUI('custom', [...termRows(), { pct: 0, days: (termRows().slice(-1)[0] || { days: 0 }).days + 30 }])"><i data-lucide="plus"></i> Add instalment</button>` : ''}
+    <div id="termsMsg" class="small"></div></div>`;
+  if (window.lucide) lucide.createIcons(); termsCheck();
+}
+const termRows = () => [...document.querySelectorAll('#otermsBox tr')].slice(1).map(tr => ({ pct: Number(tr.querySelector('.tpct').value), days: Number(tr.querySelector('.tday').value) }));
+function readTerms() { return checkTerms(termRows()); }
+function checkTerms(rows) {
+  if (!Array.isArray(rows) || !rows.length || rows.length > 6) return { error: 'Give between 1 and 6 instalments' };
+  for (const [i, r] of rows.entries()) {
+    if (!Number.isInteger(r.pct) || r.pct < 1 || r.pct > 100) return { error: `Instalment ${i + 1}: share must be a whole number from 1 to 100` };
+    if (!Number.isInteger(r.days) || r.days < 0 || r.days > 365) return { error: `Instalment ${i + 1}: days must be a whole number from 0 to 365` };
+    if (i && r.days <= rows[i - 1].days) return { error: `Instalment ${i + 1} must be due after instalment ${i}` };
+  }
+  const sum = rows.reduce((a, r) => a + r.pct, 0);
+  if (sum !== 100) return { error: `Shares add up to ${sum}%. They must add up to exactly 100%.` };
+  return { terms: rows };
+}
+function termsCheck() {
+  const r = readTerms(), el = $('#termsMsg'); if (!el) return;
+  // The advance needed before production follows the share due at order, unless typed in by hand.
+  const adv = $('#oadv'); if (adv && !r.error && !adv.dataset.touched) adv.value = r.terms.filter(t => t.days === 0).reduce((a, t) => a + t.pct, 0);
+  el.innerHTML = r.error ? `<span class="pill red">${esc(r.error)}</span>` : `<span class="pill green">${r.terms.map(t => `${t.pct}% ${t.days ? 'after ' + t.days + ' days' : 'advance'}`).join(' · ')}</span>`;
 }
 function checkUnits() {
   const p = prod(val('op')), u = val('ou'), q = +val('oq');
@@ -648,10 +682,12 @@ function checkUnits() {
 function useUnit(u, q) { $('#ou').value = u; $('#oq').value = q; checkUnits(); toast('PO converted to ' + u); }
 function useRate(r) { $('#or').value = r; delete $('#or').dataset.auto; $('#unitMsg').innerHTML = `<div class="alert ok">Rate converted to ${r} per ${val('ou')}</div>`; }
 function saveOrder(inqId) {
-  const pcts = val('ot').split('/').map(Number), days = val('odays').split(',').map(Number);
-  if (pcts.reduce((a, b) => a + b, 0) !== 100) return toast('Payment split must add up to 100');
+  const t = readTerms(); if (t.error) return toast(t.error);
+  if (!val('oc').trim()) return toast('Enter the client');
+  if (!(+val('oq') > 0)) return toast('Enter the quantity');
+  if (!(+val('or') > 0)) return toast('Enter the rate');
   const p = prod(val('op'));
-  const o = { id: nextNo('SO'), div: p.div, client: val('oc'), country: val('oco'), export: val('oco') !== 'India', currency: val('ocur'), productId: p.id, qty: +val('oq'), unit: val('ou'), rate: +val('or'), poNo: val('opo'), poReceived: !!val('opo'), approvedBy: '', terms: pcts.map((pct, i) => ({ pct, days: days[i] ?? 0 })), lc: val('olc'), date: today(), status: 'Awaiting payment' };
+  const o = { id: nextNo('SO'), div: p.div, client: val('oc'), country: val('oco'), export: val('oco') !== 'India', currency: val('ocur'), productId: p.id, qty: +val('oq'), unit: val('ou'), rate: +val('or'), poNo: val('opo'), poReceived: !!val('opo'), approvedBy: '', terms: t.terms, lc: val('olc'), date: today(), status: 'Awaiting payment' };
   const finish = () => { S.orders.unshift(o); buildPayments(o); if (inqId) S.inquiries.find(x => x.id === inqId).status = 'Approved'; closeModal(); toast('Sales order created with ' + o.terms.length + ' payment entries'); location.hash = 'orders'; rerender(); };
   if (!o.poReceived) {
     modal('Client has not sent a PO', `<div class="alert warn">No purchase order was received from <b>${esc(o.client)}</b>. Who is approving this order without a PO? Their name will be recorded as <b>“Approved by”</b>.</div>

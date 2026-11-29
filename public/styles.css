@@ -707,3 +707,4 @@ body.lang-in,body.lang-in button,body.lang-in input,body.lang-in select,body.lan
 /* Filled buttons keep white text in every state (hover, focus, inside highlighted rows) */
 .btn.p,.btn.p:hover,.btn.p:focus,.btn.p:active,.attn:hover .btn.p,a.btn.p:hover,.btn.p svg.lucide,.btn.p:hover svg.lucide{color:#fff!important}
 .attn:hover .btn.p{border-color:transparent;opacity:1}
+.terms{display:grid;gap:8px}.terms-t td,.terms-t th{padding:6px 8px}.terms-t input{width:110px}.terms-t input[readonly]{background:#f6f8fb;color:var(--ink-2)}

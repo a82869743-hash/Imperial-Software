@@ -13,7 +13,19 @@ function setCh(div, role, k, v) { const s = ST(); s.channels = s.channels || {};
 const waFor = (div, role = 'Sales') => chCfg(div, role).wa || chCfg(div, 'Sales').wa || coCfg(div).phone || '';
 const mailOf = (div, role = 'Sales') => chCfg(div, role).email || chCfg(div, 'Sales').email || coCfg(div).email || '';
 const waLink = n => { const d = String(n).replace(/\D/g, ''); return d ? `${n} (https://wa.me/${d.length === 10 ? '91' + d : d})` : 'our sales team'; };
+// Default terms for new orders: a list of {pct, days}. Older settings stored "50/50" and "0,30"; they are read once and checked.
+function termsFrom(d) {
+  const rows = Array.isArray(d.terms) ? d.terms : String(d.split || '').split('/').map((p, i) => ({ pct: Number(p), days: Number(String(d.days || '').split(',')[i]) }));
+  return checkTerms(rows).terms || [{ pct: 50, days: 0 }, { pct: 50, days: 30 }];
+}
+const presetOf = rows => Object.keys(TERM_PRESETS).find(k => TERM_PRESETS[k].length === rows.length && TERM_PRESETS[k].every(([p], i) => p === rows[i].pct)) || 'custom';
 const payDef = exp => Object.assign(exp ? { split: '30/70', days: '0,45', adv: 30 } : { split: '50/50', days: '0,30', adv: 50 }, (ST().payDefaults || {})[exp ? 'export' : 'local'] || {});
+function setPayTerms(kind, rows) {
+  const c = checkTerms(rows); if (c.error) { toast(c.error); return rerender(); }
+  const s = ST(); s.payDefaults = { ...(s.payDefaults || {}), [kind]: { ...payDef(kind === 'export'), terms: c.terms } }; delete s.payDefaults[kind].split; delete s.payDefaults[kind].days;
+  save(); rerender();
+}
+function setPayDay(kind, i, v) { const rows = termsFrom(payDef(kind === 'export')).map(t => ({ ...t })); rows[i].days = Number(v); setPayTerms(kind, rows); }
 function setPayDef(kind, k, v) { const s = ST(); s.payDefaults = { ...(s.payDefaults || {}), [kind]: { ...payDef(kind === 'export'), [k]: k === 'adv' ? +v : v.trim() } }; save(); }
 const GST_STATES = '01 Jammu and Kashmir|02 Himachal Pradesh|03 Punjab|04 Chandigarh|05 Uttarakhand|06 Haryana|07 Delhi|08 Rajasthan|09 Uttar Pradesh|10 Bihar|11 Sikkim|12 Arunachal Pradesh|13 Nagaland|14 Manipur|15 Mizoram|16 Tripura|17 Meghalaya|18 Assam|19 West Bengal|20 Jharkhand|21 Odisha|22 Chhattisgarh|23 Madhya Pradesh|24 Gujarat|26 Dadra and Nagar Haveli and Daman and Diu|27 Maharashtra|29 Karnataka|30 Goa|31 Lakshadweep|32 Kerala|33 Tamil Nadu|34 Puducherry|35 Andaman and Nicobar Islands|36 Telangana|37 Andhra Pradesh|38 Ladakh|96 Outside India (export)'.split('|');
 const stateOpts = sel => GST_STATES.map(s => `<option value="${s}" ${s === sel ? 'selected' : ''}>${s}</option>`).join('');
@@ -37,8 +49,8 @@ function channelTab() {
 }
 function payTab() {
   const box = (kind, title) => { const d = payDef(kind === 'export'); return `<div class="card flat"><h3>${title}</h3><div class="form">
-    <label class="full">Payment split (%)<input value="${esc(d.split)}" onchange="setPayDef('${kind}','split',this.value)" placeholder="30/70"></label>
-    <label class="full">Days after order for each instalment<input value="${esc(d.days)}" onchange="setPayDef('${kind}','days',this.value)" placeholder="0,30"></label>
+    <label class="full">Payment terms<select onchange="setPayTerms('${kind}', TERM_PRESETS[this.value].map(([pct, days]) => ({ pct, days })))">${Object.keys(TERM_PRESETS).map(k => `<option value="${k}" ${presetOf(termsFrom(d)) === k ? 'selected' : ''}>${TERM_LABEL[k] || k.replace(/\//g, ' / ')}</option>`).join('')}</select></label>
+    ${termsFrom(d).map((t, i) => `<label>Instalment ${i + 1} (${t.pct}%): days after order<input type="number" min="0" max="365" step="1" value="${t.days}" onchange="setPayDay('${kind}', ${i}, this.value)"></label>`).join('')}
     <label class="full">Advance needed before production (%)<input type="number" min="0" max="100" value="${d.adv}" onchange="setPayDef('${kind}','adv',this.value)"></label></div></div>`; };
   return `<p class="muted small">These are only starting values. Every sales order can have its own split and advance.</p>
   <div class="grid g2">${box('local', 'Local orders')}${box('export', 'Export orders')}</div>
@@ -69,9 +81,10 @@ function saveAdvance(oid) {
 const _orderForm = orderForm;
 orderForm = function (inqId) {
   _orderForm(inqId);
-  $('#odays').closest('label').insertAdjacentHTML('afterend', `<label>Advance before production (%)<input id="oadv" type="number" min="0" max="100"></label><label>Buyer GSTIN<input id="ogst" placeholder="24ABCDE1234F1Z5"></label>
+  $('#otermsBox').insertAdjacentHTML('afterend', `<label>Advance before production (%)<input id="oadv" type="number" min="0" max="100"></label><label>Buyer GSTIN<input id="ogst" placeholder="24ABCDE1234F1Z5"></label>
     <label class="full">Billing address<input id="oaddr"></label><label class="full">Place of supply (state)<select id="ostate">${stateOpts('24 Gujarat')}</select></label>`);
-  const apply = () => { const exp = val('oco').trim() !== 'India', d = payDef(exp); $('#ot').value = d.split; $('#odays').value = d.days; $('#oadv').value = d.adv; if (exp) $('#ostate').value = '96 Outside India (export)'; };
+  const apply = () => { const exp = val('oco').trim() !== 'India', d = payDef(exp), rows = termsFrom(d); termsUI(presetOf(rows), rows); if (exp) $('#ostate').value = '96 Outside India (export)'; };
+  $('#oadv').addEventListener('input', e => { e.target.dataset.touched = 1; });
   $('#oco').addEventListener('change', apply); apply();
 };
 let pendingOrderExtra = null;
