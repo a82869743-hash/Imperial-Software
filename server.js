@@ -75,7 +75,7 @@ const MODULE_KEYS = {
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
-  settings: ['workflows', 'templates', 'settings']
+  settings: ['workflows', 'templates', 'settings'], mail: []
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'attendance', 'leaves', 'results'];
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
@@ -461,8 +461,10 @@ if (process.env.BACKUPS !== 'off') { setTimeout(backupNow, 60e3).unref(); setInt
 
 /* Alerts, phone notifications, WhatsApp and client messages (messaging.js). */
 const { T } = require('./messages');
-const MSG = require('./messaging')({ app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET, canWrite, putKV, UPLOADS });
+const MSG_CTX = { app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET, canWrite, putKV, UPLOADS, grp };
+const MSG = require('./messaging')(MSG_CTX);
 onDataChange = MSG.onDataChange;
+require('./mail')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 // Clean shutdown so the database is closed properly on restarts and deploys.

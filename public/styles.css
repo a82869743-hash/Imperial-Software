@@ -687,3 +687,17 @@ body.owner #nav a{font-size:15.5px;padding-block:12px}
 @media print{.secret{display:none!important}}
 .imp{max-height:52vh;overflow:auto}.imp-dup td{background:#f7f8fa}.imp-check td{background:#fffaf0}.imp-error td{background:#fdf1f1;color:var(--muted)}
 .otp-btn{width:100%;justify-content:center;margin-top:8px}#otpBox{display:grid;gap:10px;margin-top:10px}#otpBox[hidden]{display:none}.lang-seg{margin:4px 0 6px}
+
+/* ---------- Mail ---------- */
+.mailwrap{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);gap:16px;align-items:start}
+.mlist{padding:6px!important;max-height:72vh;overflow:auto;display:grid;gap:2px}
+.mrow{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;padding:10px 12px;border-radius:10px;border:0;background:none;font:inherit;color:var(--ink);cursor:pointer}
+.mrow:hover{background:#f4f7fc}.mrow.on{background:#eaf1fd}
+.mrow .mf{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow .md{font-size:12px;color:var(--muted)}
+.mrow .ms{grid-column:1/-1;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mrow .mp{grid-column:1/-1;font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow.unread .mf,.mrow.unread .ms{font-weight:800}
+.mread{min-height:300px;display:grid;gap:14px;align-content:start}
+.mh2 h3{margin:0 0 4px}.mbody{font-size:14px;line-height:1.65;color:var(--ink-2);white-space:normal;border-top:1px solid var(--line);padding-top:12px;overflow-wrap:anywhere}
+.cnt-i{font-size:11px;font-weight:800;color:var(--blue)}
+.mbx{margin-bottom:12px}
+@media (max-width:900px){.mailwrap{grid-template-columns:1fr}}

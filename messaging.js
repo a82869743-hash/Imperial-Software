@@ -66,8 +66,9 @@ module.exports = function messaging(ctx) {
     if (status === 'queued') waSend(row);
     return row.id;
   }
-  function queueMail({ mailbox, to, subject, body, attach }) {
+  function queueMail({ mailbox, div, to, subject, body, attach }) {
     if (!to) return null;
+    if (!mailbox && ctx.mailboxFor) mailbox = ctx.mailboxFor(div);
     const id = db.prepare("INSERT INTO mail_outbox (at,mailbox,to_addr,subject,body,attach,status) VALUES (?,?,?,?,?,?, 'queued')").run(Date.now(), mailbox || '', to, subject, body, attach || '').lastInsertRowid;
     if (ctx.sendMail) ctx.sendMail(id); else db.prepare("UPDATE mail_outbox SET status = 'test' WHERE id = ?").run(id);
     return id;

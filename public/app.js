@@ -26,10 +26,10 @@ function seed() {
     roles: {
       'Super Admin': ['*'],
       'Production Head': ['dashboard', 'approvals', 'sampling', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
-      'Marketing Head': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'sampling', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
+      'Marketing Head': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'mail', 'sampling', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
       'Accounts': ['dashboard', 'approvals', 'clients', 'orders', 'payments', 'invoices', 'dispatch', 'procurement', 'attendance'],
       'HR': ['dashboard', 'approvals', 'attendance', 'training', 'team'],
-      'Sales Executive': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'sampling', 'team', 'training', 'attendance'],
+      'Sales Executive': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'mail', 'sampling', 'team', 'training', 'attendance'],
       'Lab / R&D': ['dashboard', 'approvals', 'sampling', 'lab', 'inventory', 'attendance'],
       'Sample Approver': ['dashboard', 'approvals', 'sampling', 'lab', 'products', 'leads', 'inquiries', 'attendance'],
       'Company Login': ['dashboard', 'approvals', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'attendance'],
