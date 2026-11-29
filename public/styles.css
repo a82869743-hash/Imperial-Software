@@ -741,3 +741,24 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 .rec-detail h3{margin:16px 0 6px;font-size:14px}
 @media (max-width:640px){.rec-row .rd{display:none}}
 .attach-row{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13.5px}.attach-row a{margin-left:auto}
+
+/* ---------- Learning ---------- */
+.lc-tabs{flex-wrap:wrap}
+.lc-card{display:grid;gap:10px}.lc-open{display:grid;gap:6px;text-align:left;border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer}
+.lc-bar{display:block;height:8px;border-radius:6px;background:#eef2f7;overflow:hidden}.lc-bar i{display:block;height:100%;background:var(--blue);border-radius:6px;transition:width .2s}
+.lc-bar.sm{height:6px;width:110px}
+.lc-wrap{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:16px;align-items:start;margin-top:12px}
+.lc-list{padding:6px!important;display:grid;gap:2px}
+.lc-item{display:flex;align-items:center;gap:4px;border-radius:10px}.lc-item.on{background:#eaf1fd}
+.lc-item>button{flex:1;display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:9px 8px;font:inherit;color:var(--ink);cursor:pointer;min-width:0}
+.lc-item>button span:last-child{display:grid;min-width:0}.lc-item small{color:var(--muted);font-size:11.5px}.lc-item b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lc-chk{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:#eef2f7;color:var(--muted)}
+.lc-chk.ok{background:#e7f6ee;color:#15814f}.lc-chk svg.lucide{width:14px;height:14px}
+.lc-tools{display:flex;gap:2px;padding-right:4px}
+.lc-test{margin-top:8px;padding:12px;border-top:1px solid var(--line);display:grid;gap:6px}
+.lc-player{display:grid;gap:12px;min-height:320px;align-content:start}
+.lc-pdf{width:100%;height:70vh;border:1px solid var(--line);border-radius:12px;background:#f6f8fb}
+.lc-video{width:100%;max-height:70vh;border-radius:12px;background:#000}
+.lc-text{white-space:pre-wrap;line-height:1.7;font-size:15px;color:var(--ink-2)}
+.lc-nav{border-top:1px solid var(--line);padding-top:12px;gap:8px;flex-wrap:wrap}
+@media (max-width:900px){.lc-wrap{grid-template-columns:1fr}.lc-pdf{height:60vh}}

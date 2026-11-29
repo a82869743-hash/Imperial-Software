@@ -73,7 +73,7 @@ const MODULE_KEYS = {
   workorders: ['workorders', 'orders', 'inventory', 'formulations', 'pos', 'sampleReqs'], inventory: ['inventory', 'pos'], sampling: ['sampleReqs'], clients: ['clients'],
   procurement: ['vendors', 'pos', 'market', 'inventory'], lab: ['formulations', 'samples', 'inventory', 'sampleReqs'],
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
-  attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans'], market: ['countries'],
+  attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans', 'learn'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
   settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: []
 };
@@ -90,7 +90,7 @@ function viewOnly(role) {
   return (r ? JSON.parse(r.value)[role] : null) || [];
 }
 // Team template features until the main login has saved its own (roleFeats).
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const parseList = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const userPages = u => u.role === 'Super Admin' ? ['*'] : (u.mods && parseList(u.mods)) || rolePages(u.role);
 // Features (approvals, salaries, ...): the login's own list, else its team template's.
@@ -120,7 +120,7 @@ const canSee = (divs, key, d) => divs.includes(d) || (!MKT_KEYS.includes(key) &&
 const userDivs = u => String(u.divs || '').split(',').map(x => x.trim()).filter(Boolean);
 /* People section: each person belongs to their companies (exactly, no sharing between Agro and Chem Incorporation).
    A company login sees only its own people, their attendance, leave, tasks, results and training content. */
-const USER_KEYS = ['attendance', 'leaves', 'tasks', 'results'], USER_OBJ_KEYS = ['activity', 'internPlans'], OWN_DIV_KEYS = ['modules', 'tests'];
+const USER_KEYS = ['attendance', 'leaves', 'tasks', 'results'], USER_OBJ_KEYS = ['activity', 'internPlans', 'learn'], OWN_DIV_KEYS = ['modules', 'tests'];
 function peopleOf(viewer) {
   const divs = userDivs(viewer); if (!divs.length) return null;
   return new Set(db.prepare('SELECT id, divs FROM users').all().filter(u => { const d = userDivs(u); return !d.length || d.some(x => divs.includes(x)); }).map(u => u.id).concat(viewer.id));
@@ -194,7 +194,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '15mb' }));
 const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:",
-  "media-src 'self' blob:", "connect-src 'self' https://cdnjs.cloudflare.com", "worker-src 'self'", "manifest-src 'self'", "frame-src https://www.youtube-nocookie.com", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'"].join('; ');
+  "media-src 'self' blob:", "connect-src 'self' https://cdnjs.cloudflare.com", "worker-src 'self'", "manifest-src 'self'", "frame-src 'self' https://www.youtube-nocookie.com", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'"].join('; ');
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff'); res.set('Referrer-Policy', 'same-origin'); res.set('X-Frame-Options', 'SAMEORIGIN');
   res.set('Content-Security-Policy', CSP);
@@ -265,6 +265,8 @@ app.put('/api/data/:key', auth, (req, res) => {
   if (!KEYS.includes(key)) return res.status(404).json({ error: 'Unknown data' });
   if (!canWrite(req.user, key)) return res.status(403).json({ error: 'Your role cannot change ' + key });
   if (key === 'attendance' && !(req.user.role === 'Super Admin' || hasFeat(req.user, 'approveLeave'))) return res.status(403).json({ error: 'Check in and out with the buttons on the Attendance page' });
+  if ((key === 'modules' || key === 'tests') && !(req.user.role === 'Super Admin' || hasFeat(req.user, 'manageTraining'))) return res.status(403).json({ error: 'Only trainers can change courses and tests' });
+  if (key === 'learn') return res.status(403).json({ error: 'Lesson progress is saved with Mark as done' });
   const cur = db.prepare('SELECT version, value FROM kv WHERE key = ?').get(key);
   if (cur && req.body.base !== undefined && req.body.base !== cur.version) return res.status(409).json({ value: scoped(req.user, key, JSON.parse(cur.value)), version: cur.version });
   const m = mergeScoped(req.user, key, req.body.value, cur && JSON.parse(cur.value));
@@ -506,8 +508,11 @@ MSG_CTX.reserve = reserve;
 require('./leadsync')(MSG_CTX);
 require('./attendance')(MSG_CTX);
 require('./docs')(MSG_CTX);
+require('./learning')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
+server.requestTimeout = 60 * 60e3; // big training videos on slow lines
+server.headersTimeout = 65e3;
 // Clean shutdown so the database is closed properly on restarts and deploys.
 function shutdown(sig) { console.log(sig, 'received, shutting down'); server.close(() => { db.close(); process.exit(0); }); setTimeout(() => process.exit(0), 8000).unref(); }
 process.on('SIGTERM', () => shutdown('SIGTERM')); process.on('SIGINT', () => shutdown('SIGINT'));

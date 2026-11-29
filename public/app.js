@@ -183,8 +183,8 @@ function seed() {
 /* ---------- Server sync ---------- */
 // Shared data is stored per key on the server. Each save sends only the keys that changed;
 // if someone else changed the same key meanwhile, their version is merged item by item with ours.
-const OBJ_KEYS = ['roleFeats', 'divModules', 'workflows', 'templates', 'settings', 'roleView', 'market', 'internPlans'];
-const SHARED = ['clients', 'sampleReqs', 'roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
+const OBJ_KEYS = ['learn', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings', 'roleView', 'market', 'internPlans'];
+const SHARED = ['learn', 'clients', 'sampleReqs', 'roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
   'formulations', 'samples', 'machines', 'tasks', 'activity', 'attendance', 'leaves', 'holidays', 'modules', 'tests', 'results', 'countries', 'notifs', 'log'];
 let S, VER = {}, SYNCED = {}, saveTimer = null, flushing = false;
 

@@ -17,7 +17,7 @@ const PAGE_INFO = {
   machines: 'Service schedule with expected and last cost',
   team: 'Day planner, tagging and call and message targets',
   attendance: 'Check in and out, leave, holidays and overtime',
-  training: 'Modules, timed tests, intern journey and staff desk',
+  training: 'Courses with PDFs, videos, audio and documents, progress, timed tests and the intern journey',
   market: 'What each country requires and what it buys',
   settings: 'Production stages, message templates, company, channels, payments and HAZ sticker',
   admin: 'Companies, logins, team templates and features'

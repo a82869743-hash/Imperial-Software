@@ -2,7 +2,7 @@
 {$DOMAIN} {
 	encode gzip zstd
 	request_body {
-		max_size 210MB
+		max_size 1100MB
 	}
 	reverse_proxy erp:3000
 }
