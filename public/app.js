@@ -1073,7 +1073,8 @@ new MutationObserver(() => {
 const _go = go;
 go = function () { _go(); if (S.route === 'attendance') startCam(); };
 window.removeEventListener('hashchange', _go); window.addEventListener('hashchange', () => go());
-(async () => {
+// Start once every script file has loaded (later files replace parts of this one).
+const bootApp = async () => {
   let empty;
   try { empty = await load(); } catch (e) { return; }
   $('#divSel').onchange = e => { S.division = e.target.value; rerender(); };
@@ -1087,4 +1088,5 @@ window.removeEventListener('hashchange', _go); window.addEventListener('hashchan
   setInterval(poll, 15000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   window.addEventListener('beforeunload', e => { if (SHARED.some(k => k in S && JSON.stringify(S[k]) !== SYNCED[k])) { flush(); e.preventDefault(); } });
-})();
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootApp); else setTimeout(bootApp, 0);

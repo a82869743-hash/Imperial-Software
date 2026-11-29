@@ -43,7 +43,7 @@ async function openMail(id) {
     <div class="row" style="gap:8px;flex-wrap:wrap">
       <button class="btn p" onclick="replyMail('${esc(m.id)}')"><i data-lucide="reply"></i> Reply from ${esc(m.mailbox)}</button>
       ${other ? `<button class="btn" onclick="moveMail('${esc(m.id)}','work')"><i data-lucide="briefcase"></i> This is work mail</button>` : `<button class="btn" onclick="moveMail('${esc(m.id)}','other')"><i data-lucide="archive"></i> Move to Other</button>`}
-      <label class="chk small" style="margin:0"><input type="checkbox" id="mdom"> Every sender at @${esc(dom)}</label>
+      ${/^(gmail|yahoo|outlook|hotmail|rediffmail|icloud)\./i.test(dom) ? '<input type="hidden" id="mdom">' : `<label class="chk small" style="margin:0"><input type="checkbox" id="mdom"> Every sender at @${esc(dom)}</label>`}
       ${can('inquiries') && !other ? `<button class="btn" onclick="mailToInquiry()"><i data-lucide="arrow-right"></i> Make an inquiry</button>` : ''}</div>
     <div id="mreply"></div>`;
   window._mailCur = m; if (window.lucide) lucide.createIcons();

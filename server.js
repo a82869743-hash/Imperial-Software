@@ -465,6 +465,7 @@ const MSG_CTX = { app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs,
 const MSG = require('./messaging')(MSG_CTX);
 onDataChange = MSG.onDataChange;
 require('./mail')(MSG_CTX);
+require('./tally')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 // Clean shutdown so the database is closed properly on restarts and deploys.
