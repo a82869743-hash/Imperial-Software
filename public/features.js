@@ -255,14 +255,14 @@ const attnBtn = (ic, tone, title, sub, onclick, cta) => `<div class="attn"><span
 
 /* ---------- Traceability (lots → batches → customers) & COA ---------- */
 const _nextStage = nextStage;
-nextStage = function (id) {
+nextStage = function (id, opts) {
   const w = S.workorders.find(x => x.id === id), st = flowOf(w)[w.stage] || {};
-  if (st.kind === 'stock') {
+  if (st.kind === 'stock' && !w.lotsUsed) {
     const f = S.formulations.find(x => x.batch === w.formula), p = prod(w.productId);
     if (f && f.items) w.lotsUsed = f.items.map(it => ({ code: it.code, lot: rm(it.code).serial, qty: Math.round(convert(w.qty, w.unit, 'kg', p.density) * it.pct / 100) }));
     w.batchNo = w.batchNo || (w.formula || 'B') + '/' + w.id;
   }
-  _nextStage(id);
+  _nextStage(id, opts);
 };
 let traceQ = '';
 function traceResult(q) {

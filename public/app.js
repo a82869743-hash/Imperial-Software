@@ -783,10 +783,13 @@ function woDetail(w) {
   }
   if (woTab === 'stages') body = stagesBar(w) + flowOf(w).map((st, i) => `<div class="card stage-card ${i === w.stage ? 'is-cur' : i > w.stage ? 'is-next' : ''}"><h3>${i + 1}. ${esc(st.name)}<span class="sp"></span>${i < w.stage ? '<span class="pill green">Done</span>' : ''}</h3>
       ${st.info ? `<p class="muted small" style="margin:-6px 0 8px">${esc(st.info)}</p>` : ''}
-      ${(st.checks || []).map(c => `<label class="chk"><input type="checkbox" ${w.checks[i + ':' + c] ? 'checked' : ''} ${!w.approved ? 'disabled' : ''} onchange="tick('${w.id}',${JSON.stringify(i + ':' + c).replace(/"/g, '&quot;')},this.checked)">${esc(c)}</label>`).join('')}
+      ${(st.checks || []).length && w.approved && i <= w.stage ? `<div class="row" style="margin:-4px 0 6px"><button class="btn sm" onclick="tickAll('${w.id}',${i},true)"><i data-lucide="check-check"></i> Select all</button><button class="btn sm" onclick="tickAll('${w.id}',${i},false)">Clear</button></div>` : ''}
+      ${(st.checks || []).map(c => `<label class="chk"><input type="checkbox" ${w.checks[i + ':' + c] ? 'checked' : ''} ${!w.approved || i > w.stage ? 'disabled' : ''} onchange="tick('${w.id}',${JSON.stringify(i + ':' + c).replace(/"/g, '&quot;')},this.checked)">${esc(c)}</label>`).join('')}
       ${st.kind === 'qc' ? `<div class="row" style="margin-top:6px"><input id="qcv" placeholder="Manual QC entry e.g. Viscosity 42 cP"><button class="btn sm" onclick="addQC('${w.id}')">Add QC reading</button><button class="btn sm" onclick="coa('${w.id}')"><i data-lucide="file-check-2"></i> Certificate of analysis</button></div>${w.qc.map(q => `<div class="small"><i data-lucide="flask-conical"></i> ${esc(q)}</div>`).join('')}` : ''}
       ${i === w.stage && w.stage < lastStage(w) ? `<div class="row" style="margin-top:8px"><span class="muted small">Done by</span><input id="opr" placeholder="Person / operator" value="${esc(w.operators[i] || '')}"><button class="btn p sm" ${!w.approved ? 'disabled' : ''} onclick="nextStage('${w.id}')">Complete stage →</button></div>` : ''}
-      ${w.stageLog.filter(l => l.s === i).map(l => `<div class="muted small"><i data-lucide="check"></i> by ${esc(l.by)} on ${l.at}</div>`).join('')}</div>`).join('');
+      ${i === w.stage && w.stage > 0 && (isMain() || hasFeat('approveWO')) ? `<button class="btn sm" style="margin-top:6px" onclick="stageBack('${w.id}')"><i data-lucide="undo-2"></i> Move back a stage</button>` : ''}
+      ${w.stageLog.filter(l => l.s === i).map(l => l.back ? `<div class="muted small"><i data-lucide="undo-2"></i> moved back by ${esc(l.by)} on ${l.at}: ${esc(l.back)}</div>` : `<div class="muted small"><i data-lucide="check"></i> by ${esc(l.by)} on ${l.at}</div>`).join('')}
+      ${(w.overrides || []).filter(o => o.stage === i).map(o => `<div class="small" style="color:#a96512"><i data-lucide="alert-triangle"></i> Completed with ${o.missing.length} unticked by ${esc(o.by)} on ${o.at}: ${esc(o.reason)}</div>`).join('')}</div>`).join('');
   if (woTab === 'customer') body = `<div class="form"><label>Expected dispatch date<input id="cd" type="date" value="${w.expected}"></label><label>Reason / message (optional)<input id="cr" placeholder="e.g. waiting for QC retest"></label></div>
     <button class="btn p" style="margin-top:10px" onclick="custMsg('${w.id}')">Generate & send update</button>
     <div id="cmsg" style="margin-top:12px"></div>
@@ -803,7 +806,7 @@ function woDetail(w) {
       <div style="margin-top:12px">${w.invoiced ? '<div class="alert ok"><i data-lucide="receipt"></i> Invoice generated</div>' : `<button class="btn g" ${ok.photos && ok.cha && ok.haz ? '' : 'disabled'} onclick="invoice('${w.id}')"><i data-lucide="receipt"></i> Generate invoice</button>${ok.photos && ok.cha && ok.haz ? '' : '<div class="muted small" style="margin-top:6px">Locked until every item above is ticked.</div>'}`}</div>
       <h3 style="margin-top:18px">Delivery outcome</h3>
       ${w.delivery ? `<div class="alert ${w.delivery.ok ? 'ok' : 'err'}">${w.delivery.ok ? 'Delivered successfully' : 'Rejected: ' + esc(w.delivery.reason) + ' → Action: ' + w.delivery.action}</div>` :
-        `<div class="row"><button class="btn sm g" onclick="deliver('${w.id}',true)">Delivered <i data-lucide="check"></i></button><button class="btn sm r" onclick="deliver('${w.id}',false)">Rejected…</button></div>`}
+        w.stage < lastStage(w) ? `<div class="muted small">Available once the order reaches the last stage (${esc((flowOf(w)[lastStage(w)] || {}).name || 'Dispatched')}).</div>` : `<div class="row"><button class="btn sm g" onclick="deliver('${w.id}',true)">Delivered <i data-lucide="check"></i></button><button class="btn sm r" onclick="deliver('${w.id}',false)">Rejected…</button></div>`}
     </div><div>
       <h3>Dispatch photos</h3><input type="file" accept="image/*" multiple onchange="addPhotos('${w.id}',this.files)">
       <div class="photos" style="margin-top:10px">${w.photos.map(ph => `<div class="photo">${ph.src ? `<img src="${ph.src}">` : '<div class="ph"><i data-lucide="camera"></i></div>'}<div class="c">${ph.date}<br>${esc(w.client)}</div></div>`).join('')}</div>
@@ -816,24 +819,53 @@ function woDetail(w) {
 }
 function setW(id, k, v) { S.workorders.find(w => w.id === id)[k] = v; save(); rerender(); }
 function tick(id, k, v) { S.workorders.find(w => w.id === id).checks[k] = v; save(); }
+function tickAll(id, i, on) {
+  const w = S.workorders.find(x => x.id === id), st = flowOf(w)[i] || {};
+  (st.checks || []).forEach(c => { w.checks[i + ':' + c] = on; });
+  logA(`${id}: ${on ? 'ticked' : 'cleared'} all checks of "${st.name}"`); save(); rerender();
+}
+// Approvers can step back one stage (with a reason), e.g. to redo QC. Stock is never deducted twice.
+function stageBack(id) {
+  const w = S.workorders.find(x => x.id === id);
+  if (!(isMain() || hasFeat('approveWO'))) return toast('Only the production head can move a stage back');
+  if (w.stage <= 0) return;
+  modal('Move back to the previous stage', `<div class="form"><label class="full">Why?<input id="sbr" placeholder="e.g. QC reading wrong, retest"></label></div>`,
+    `<button class="btn" onclick="closeModal()">Cancel</button><button class="btn p" onclick="stageBackSave('${id}')">Move back</button>`);
+}
+function stageBackSave(id) {
+  const w = S.workorders.find(x => x.id === id), why = val('sbr').trim();
+  if (!why) return toast('Give a reason');
+  if (w.stage === lastStage(w)) { w.dispatchedOn = null; const o = S.orders.find(x => x.id === w.order); if (o && o.status === 'Dispatched') o.status = 'In production'; }
+  w.stage -= 1; w.stageLog.push({ s: w.stage, by: me().name, at: today(), back: why });
+  logA(`${id} moved back to "${flowOf(w)[w.stage].name}": ${why}`); closeModal(); save(); rerender();
+}
 function approveWO(id) {
   const w = S.workorders.find(x => x.id === id);
   if (!advOk(S.orders.find(o => o.id === w.order))) return toast('The required advance has not been received yet'); w.approved = true; w.approvedBy = me().name;
   S.orders.find(o => o.id === w.order).status = 'In production'; notifyRole('Production Head', `${id} approved. Start production.`); logA(id + ' approved'); toast('Work order approved'); rerender();
 }
-function nextStage(id) {
+function nextStage(id, opts) {
   const w = S.workorders.find(x => x.id === id);
   const st = flowOf(w)[w.stage] || {};
+  if (!w.approved) return toast('Approve the work order first');
   const missing = (st.checks || []).filter(c => !w.checks[w.stage + ':' + c]);
-  if (missing.length && !confirm(`${missing.length} checklist item(s) not ticked:\n• ${missing.join('\n• ')}\n\nComplete the stage anyway?`)) return;
+  if (missing.length && !(opts && opts.override)) {
+    if (!(isMain() || hasFeat('approveWO'))) return toast(`Tick every item in "${st.name}" first (${missing.length} left). Use Select all if they are all done.`);
+    return modal('Not every item is ticked', `<p class="muted small" style="margin-top:0">${missing.length} item(s) in “${esc(st.name)}” are not ticked:</p><ul class="small">${missing.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
+      <div class="form"><label class="full">Reason for completing the stage anyway (recorded)<input id="ovr" placeholder="e.g. checked on paper, will update"></label></div>`,
+      `<button class="btn" onclick="closeModal()">Go back and tick</button><button class="btn p" onclick="(()=>{const r=val('ovr').trim();if(!r)return toast('Give a reason');closeModal();nextStage('${id}',{override:r})})()">Complete anyway</button>`);
+  }
+  if (missing.length) { w.overrides = w.overrides || []; w.overrides.push({ stage: w.stage, name: st.name, by: me().name, at: today(), reason: opts.override, missing }); logA(`${id}: "${st.name}" completed with ${missing.length} unticked item(s) by ${me().name}: ${opts.override}`); }
   if (st.kind === 'ship' && w.export && !w.cha) return toast('Finalise the CHA (Dispatch tab) first');
   if (st.kind === 'start' && !w.transport) { woTab = 'overview'; rerender(); return toast('Clarify transport first (client / 3rd party / Imperial)'); }
   const by = val('opr') || me().name; w.operators[w.stage] = by;
   w.stageLog.push({ s: w.stage, by, at: today() });
   if (st.kind === 'stock') { // auto-deduct raw materials
     const f = S.formulations.find(x => x.batch === w.formula), p = prod(w.productId);
-    if (!hasFeat('recipes')) w.deductPending = true; // the server deducts using the recipe this login cannot see
+    if (w.stockDone || w.deducted) { /* already deducted when this stage was first completed */ }
+    else if (!hasFeat('recipes')) w.deductPending = true; // the server deducts using the recipe this login cannot see
     else if (f) (f.items || []).forEach(it => { const r = rm(it.code); if (r.qty !== undefined) r.qty = Math.max(0, Math.round(r.qty - convert(w.qty, w.unit, 'kg', p.density) * it.pct / 100)); });
+    if (hasFeat('recipes') && f && !w.deducted) w.stockDone = true;
     const lows = lowStock(); if (lows.length) toast('Stock deducted. ' + lows.length + ' material(s) now below minimum');
   }
   w.stage = Math.min(lastStage(w), w.stage + 1);
@@ -860,10 +892,11 @@ function demoPhoto(id) { S.workorders.find(x => x.id === id).photos.push({ src: 
 function invoice(id) { const w = S.workorders.find(x => x.id === id); w.invoiced = true; logA('Invoice generated for ' + id); toast('Invoice generated'); rerender(); }
 function deliver(id, ok) {
   const w = S.workorders.find(x => x.id === id);
-  if (ok) { w.delivery = { ok: true }; return rerender(); }
+  if (w.stage < lastStage(w)) return toast('Complete every production stage first');
+  if (ok) { w.delivery = { ok: true, by: me().name, at: today() }; logA(`${id} delivered`); save(); return rerender(); }
   modal('Delivery rejected', `<div class="form"><label class="full">Reason<input id="dr" placeholder="e.g. Drum leakage / spec mismatch"></label>
     <label>What to do now<select id="da"><option>Modify (rework)</option><option>Dump</option><option>Update & resend</option></select></label><label>Images<input type="file" accept="image/*" multiple></label></div>`,
-    `<button class="btn p" onclick="(()=>{const w=S.workorders.find(x=>x.id==='${id}');w.delivery={ok:false,reason:val('dr'),action:val('da')};closeModal();rerender()})()">Save</button>`);
+    `<button class="btn p" onclick="(()=>{const w=S.workorders.find(x=>x.id==='${id}');w.delivery={ok:false,reason:val('dr'),action:val('da'),by:me().name,at:today()};closeModal();save();rerender()})()">Save</button>`);
 }
 
 /* Inventory */
