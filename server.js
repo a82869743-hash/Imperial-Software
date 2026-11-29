@@ -70,7 +70,7 @@ function auth(req, res, next) {
 const MODULE_KEYS = {
   leads: ['leads'], inquiries: ['inquiries', 'leads'], products: ['products'],
   orders: ['orders', 'payments', 'inquiries'], payments: ['payments', 'orders'], invoices: ['invoices', 'workorders', 'payments'],
-  workorders: ['workorders', 'orders', 'inventory', 'formulations', 'pos', 'sampleReqs'], inventory: ['inventory', 'pos'], sampling: ['sampleReqs'],
+  workorders: ['workorders', 'orders', 'inventory', 'formulations', 'pos', 'sampleReqs'], inventory: ['inventory', 'pos'], sampling: ['sampleReqs'], clients: ['clients'],
   procurement: ['vendors', 'pos', 'market', 'inventory'], lab: ['formulations', 'samples', 'inventory', 'sampleReqs'],
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans'], market: ['countries'],
@@ -111,7 +111,7 @@ function canWrite(user, key) {
 /* ---------- Company lock ----------
    Records in these lists carry a company code (div). A login locked to some companies only receives their records,
    and a save from it keeps the other companies' records untouched on the server. Records with no company stay shared. */
-const DIV_KEYS = ['sampleReqs', 'leads', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'formulations', 'samples', 'pos', 'invoices', 'machines'];
+const DIV_KEYS = ['clients', 'sampleReqs', 'leads', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'formulations', 'samples', 'pos', 'invoices', 'machines'];
 // Companies that share every list except marketing (one GST number, one production): Imperial Chem Incorporation uses Imperial Agro's data.
 const CO_GROUP = { ICI: 'AGRO' }, MKT_KEYS = ['leads', 'inquiries'];
 const grp = d => CO_GROUP[d] || d;

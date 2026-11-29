@@ -26,10 +26,10 @@ function seed() {
     roles: {
       'Super Admin': ['*'],
       'Production Head': ['dashboard', 'approvals', 'sampling', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'products', 'team', 'attendance'],
-      'Marketing Head': ['dashboard', 'approvals', 'leads', 'inquiries', 'sampling', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
-      'Accounts': ['dashboard', 'approvals', 'orders', 'payments', 'invoices', 'dispatch', 'procurement', 'attendance'],
+      'Marketing Head': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'sampling', 'products', 'orders', 'payments', 'team', 'training', 'market', 'attendance'],
+      'Accounts': ['dashboard', 'approvals', 'clients', 'orders', 'payments', 'invoices', 'dispatch', 'procurement', 'attendance'],
       'HR': ['dashboard', 'approvals', 'attendance', 'training', 'team'],
-      'Sales Executive': ['dashboard', 'approvals', 'leads', 'inquiries', 'sampling', 'team', 'training', 'attendance'],
+      'Sales Executive': ['dashboard', 'approvals', 'clients', 'leads', 'inquiries', 'sampling', 'team', 'training', 'attendance'],
       'Lab / R&D': ['dashboard', 'approvals', 'sampling', 'lab', 'inventory', 'attendance'],
       'Sample Approver': ['dashboard', 'approvals', 'sampling', 'lab', 'products', 'leads', 'inquiries', 'attendance'],
       'Company Login': ['dashboard', 'approvals', 'inquiries', 'products', 'orders', 'payments', 'workorders', 'inventory', 'procurement', 'lab', 'dispatch', 'machines', 'attendance'],
@@ -112,6 +112,11 @@ function seed() {
       { id: 'PO-7001', div: 'CHEM', vendor: 'V2', code: 'RM-102', qty: 3000, unit: 'L', rate: 78, date: addDays(t, -10), status: 'Received' },
       { id: 'PO-7002', div: 'CHEM', vendor: 'V1', code: 'RM-101', qty: 2000, unit: 'kg', rate: 142, date: addDays(t, -30), status: 'Received' }
     ],
+    clients: [
+      { id: 'CL-1001', div: 'CHEM', name: 'Gulf Petro Services', person: 'Ahmed Khan', phone: '+971 50 112 3344', whatsapp: '+971 50 112 3344', email: 'ahmed@gulfpetro.ae', country: 'UAE', city: 'Dubai', products: 'Demulsifier', added: addDays(t, -400) },
+      { id: 'CL-1002', div: 'CHEM', name: 'Shree Refinery Pvt Ltd', person: 'Vikas Rao', phone: '+91 98250 11223', email: 'vikas@shreeref.in', gstin: '24AAACS1234F1Z5', city: 'Vadodara', state: 'Gujarat', country: 'India', products: 'Corrosion inhibitor', added: addDays(t, -90) },
+      { id: 'CL-1003', div: 'BINC', name: 'Shakti Fertilisers', person: 'Mehul Shah', phone: '+91 97234 55120', email: 'purchase@shaktifert.in', gstin: '24AABCS7788K1Z2', city: 'Rajkot', state: 'Gujarat', country: 'India', products: 'Woven sacks', added: addDays(t, -30) }
+    ],
     sampleReqs: [
       { id: 'SR-101', div: 'AGRO', client: 'GreenField Farms', phone: '+91 99099 77665', email: 'sunil@greenfield.in', productId: 'P4', qty: 2, unit: 'L', needBy: addDays(t, 4), address: 'Survey 112, Baramati, Pune 413102', purpose: 'Field trial on grapes', by: 'Jagruti', at: addDays(t, -1), status: 'Waiting approval', log: [{ s: 'Requested', by: 'Jagruti', at: addDays(t, -1) }] },
       { id: 'SR-102', div: 'CHEM', client: 'Nile Oilfield Co', phone: '+20 100 555 8899', email: 'omar@nileoil.eg', productId: 'P1', qty: 5, unit: 'kg', needBy: addDays(t, 2), address: 'Plot 7, Industrial Zone, Suez', purpose: 'Bottle test before 20 MT order', by: 'Rohan', at: addDays(t, -3), status: 'Approved', formula: 'F-DM-210-07', approvedBy: 'Chirag', log: [{ s: 'Requested', by: 'Rohan', at: addDays(t, -3) }, { s: 'Approved', by: 'Chirag', at: addDays(t, -2) }] }
@@ -179,7 +184,7 @@ function seed() {
 // Shared data is stored per key on the server. Each save sends only the keys that changed;
 // if someone else changed the same key meanwhile, their version is merged item by item with ours.
 const OBJ_KEYS = ['roleFeats', 'divModules', 'workflows', 'templates', 'settings', 'roleView', 'market', 'internPlans'];
-const SHARED = ['sampleReqs', 'roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
+const SHARED = ['clients', 'sampleReqs', 'roleFeats', 'internPlans', 'divisions', 'roles', 'roleView', 'invoices', 'divModules', 'workflows', 'templates', 'settings', 'products', 'leads', 'inquiries', 'orders', 'payments', 'workorders', 'inventory', 'vendors', 'market', 'pos',
   'formulations', 'samples', 'machines', 'tasks', 'activity', 'attendance', 'leaves', 'holidays', 'modules', 'tests', 'results', 'countries', 'notifs', 'log'];
 let S, VER = {}, SYNCED = {}, saveTimer = null, flushing = false;
 
