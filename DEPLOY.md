@@ -95,6 +95,24 @@ and sign-in codes show there too. Add each connection when its account is ready,
 3. In the CRM, **Invoices → Tally settings**: ledger and company names exactly as in Tally. Before the first sync,
    use **Mark all waiting as already in Tally** for invoices that were entered by hand.
 
+### IndiaMART and TradeIndia leads
+Paid seller accounts only. IndiaMART: Lead Manager → CRM API key → `INDIAMART_KEY`. TradeIndia: My Inquiry API →
+`TRADEINDIA_USERID`, `TRADEINDIA_PROFILEID`, `TRADEINDIA_KEY`. The server checks every 10 minutes; **Leads → Fetch** checks now.
+
+### Attendance (location, selfie, face)
+Needs HTTPS: phones block camera and location on plain http. HR sets each company's location in **Attendance → settings**,
+and registers each person's face once (with consent). Logins that may check in at any company location get the feature
+"Check in at any company location" in **Admin → Users**. The face check (face-api.js, MIT licence) runs on the phone and
+is compared on the server; photos stay on the server.
+
+### Uploads
+Training uploads go up to 1 GB per file (`UPLOAD_MAX_MB`, default 1024). The Caddy setup allows 1100 MB per request.
+Make sure the server disk has room; files are kept in the data folder with the backups.
+
+### AI (later)
+Planned with Groq's free API tier (`GROQ_API_KEY`), not connected yet. Recipes and formulations must never be sent to
+any AI service.
+
 ### Phone app and notifications
 The CRM can be installed from the browser (Android: menu → Install app; iPhone: Share → Add to Home Screen).
 Each person turns on phone notifications in **My account**. HTTPS is required, which the Docker setup provides.

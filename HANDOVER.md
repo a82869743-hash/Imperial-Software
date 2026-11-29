@@ -406,3 +406,29 @@ All on branch `claude/modest-rubin-pzxg8x`, each step tested and committed separ
 
 Waiting on the client: Chirag Sir's, Daddy's and Kaka's numbers; the client Excel file; WhatsApp, Microsoft 365 and Tally
 access (see DEPLOY.md). A native-speaker check of the Hindi and Gujarati screens.
+
+
+---
+
+## 11. Round 3 (Nov 2026): fixes and new modules
+
+Each change tested and committed separately on `claude/modest-rubin-pzxg8x`.
+
+- **Buttons**: filled buttons keep white text on hover. **Sign-in** fields start empty.
+- **Agro + Chem Incorporation**: now share everything including leads, inquiries and mail; only the **People** section
+  (team, attendance, leave, tasks, tests, training) is separate per company (`peopleOf`/`scopePeople` in server.js, `public/people.js`).
+- **Save errors**: clear reasons; signed-out changes are kept and saved after sign-in; offline changes retry.
+- **Leads**: real IndiaMART / TradeIndia fetching (`leadsync.js`).
+- **Payment terms**: presets or custom rows, checked strictly (`termsUI`, `checkTerms` in app.js).
+- **Production stages**: Select all, no skipping, override with reason, move back, delivery only after the last stage.
+- **QR stickers**: print in-page at label sizes; `#scan/<code>` page (`public/stickers.js`).
+- **Attendance**: per-company locations, any-location feature, server-checked check-in/out, face match (`attendance.js`,
+  `public/attendance2.js`, `public/vendor/face-api`).
+- **Records**: search every client PO, PO, work order, invoice, sample; full chain (`public/records.js`).
+- **Documents**: PDFs for quotation, PO, order confirmation, COA, invoice; product TDS/MSDS library; one Send window;
+  approved POs go to the vendor automatically (`docs.js`, `public/docsend.js`).
+- **Training**: courses, lessons (PDF, video, audio, Office files, links, text), uploads up to 1 GB, progress, trainer view
+  (`learning.js`, `public/learn.js`).
+
+Still to connect (all optional, all have test modes): WhatsApp Business API, Microsoft 365 (Outlook), IndiaMART/TradeIndia
+keys, Tally connector, and later Groq for AI. See DEPLOY.md.
