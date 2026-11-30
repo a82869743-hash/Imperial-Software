@@ -69,7 +69,7 @@ function auth(req, res, next) {
 // Which shared data keys each module may change. Everyone may write the "common" keys.
 const MODULE_KEYS = {
   leads: ['leads'], inquiries: ['inquiries', 'leads'], products: ['products'],
-  orders: ['orders', 'payments', 'inquiries'], payments: ['payments', 'orders'], invoices: ['invoices', 'workorders', 'payments'],
+  orders: ['orders', 'payments', 'inquiries', 'workorders'], payments: ['payments', 'orders'], invoices: ['invoices', 'workorders', 'payments'],
   workorders: ['workorders', 'orders', 'inventory', 'formulations', 'pos', 'sampleReqs'], inventory: ['inventory', 'pos'], sampling: ['sampleReqs'], clients: ['clients'],
   procurement: ['vendors', 'pos', 'market', 'inventory'], lab: ['formulations', 'samples', 'inventory', 'sampleReqs'],
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],

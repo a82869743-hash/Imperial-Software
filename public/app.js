@@ -211,11 +211,21 @@ function save() {
 const itemId = x => x && typeof x === 'object' ? (x.id ?? x.code ?? x.batch ?? (x.user && x.date ? x.user + '|' + x.date + '|' + (x.test || '') : x.name ?? JSON.stringify(x))) : JSON.stringify(x);
 function merge(server, mine, base) {
   if (Array.isArray(server) && Array.isArray(mine)) {
-    const baseMap = new Map((base || []).map(x => [itemId(x), JSON.stringify(x)]));
-    const out = new Map(server.map(x => [itemId(x), x]));
-    mine.forEach(x => { const id = itemId(x); if (baseMap.get(id) !== JSON.stringify(x)) out.set(id, x); });
+    // Record by record; when both sides changed the same record, field by field (each side keeps what it changed).
+    const baseMap = new Map((base || []).map(x => [itemId(x), JSON.stringify(x)])), baseObj = new Map((base || []).map(x => [itemId(x), x]));
+    const out = new Map(server.map(x => [itemId(x), x])), fresh = [];
+    mine.forEach(x => {
+      const id = itemId(x); if (baseMap.get(id) === JSON.stringify(x)) return;
+      const sv = out.get(id), bs = baseObj.get(id);
+      if (!sv) { if (bs) return; fresh.push(x); return; } // new on this device (a record deleted on the server stays deleted)
+      if (!bs || typeof x !== 'object' || typeof sv !== 'object' || Array.isArray(x)) { out.set(id, x); return; }
+      const m = { ...sv };
+      Object.keys(x).forEach(k => { if (JSON.stringify(x[k]) !== JSON.stringify(bs[k])) m[k] = x[k]; });
+      Object.keys(bs).forEach(k => { if (!(k in x)) delete m[k]; });
+      out.set(id, m);
+    });
     baseMap.forEach((_, id) => { if (!mine.some(x => itemId(x) === id)) out.delete(id); });
-    return [...out.values()];
+    return [...fresh, ...out.values()];
   }
   if (server && mine && typeof server === 'object' && typeof mine === 'object') {
     const out = { ...server };
