@@ -7,6 +7,7 @@ const webpush = require('web-push');
 module.exports = function messaging(ctx) {
   const { app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T } = ctx;
   const WA_LIVE = !!(process.env.WA_TOKEN && process.env.WA_PHONE_ID);
+  const waReal = () => WA_LIVE || !!(ctx.wa && ctx.wa.linked() && !ctx.wa.SIM); // messages really reach phones
   const WA_API = `https://graph.facebook.com/${process.env.WA_API_VERSION || 'v20.0'}/${process.env.WA_PHONE_ID}/messages`;
   const TPL = { alert: process.env.WA_TPL_ALERT || 'imperial_alert', otp: process.env.WA_TPL_OTP || 'imperial_otp', doc: process.env.WA_TPL_DOC || 'imperial_document', followup: process.env.WA_TPL_FOLLOWUP || 'imperial_followup' };
 
@@ -44,7 +45,7 @@ module.exports = function messaging(ctx) {
   /* ---------- WhatsApp ---------- */
   const waNumber = p => { const d = String(p || '').replace(/\D/g, ''); if (!d) return ''; return d.length === 10 ? '91' + d : d.replace(/^0+/, ''); };
   async function waSend(row) {
-    if (!WA_LIVE) { db.prepare("UPDATE wa_outbox SET status = 'test' WHERE id = ?").run(row.id); return; }
+    if (!WA_LIVE) return gatewaySend(row);
     const kind = row.kind === 'otp' ? 'otp' : row.doc ? 'doc' : 'alert';
     const lang = { code: process.env.WA_TPL_LANG || 'en' };
     // Follow-up agent: free text when the client wrote to us in the last 24 hours (WhatsApp's service window), else the follow-up template.
@@ -61,6 +62,24 @@ module.exports = function messaging(ctx) {
       db.prepare("UPDATE wa_outbox SET status = 'sent', provider_id = ? WHERE id = ?").run(((d.messages || [])[0] || {}).id || '', row.id);
     } catch (e) { db.prepare("UPDATE wa_outbox SET status = 'failed', error = ? WHERE id = ?").run(String(e.message).slice(0, 300), row.id); }
   }
+  // The company phone linked by QR (wagateway.js). Not linked yet: test mode; linked before but offline: waits.
+  async function gatewaySend(row) {
+    const gw = ctx.wa;
+    if (!gw || !gw.linkedBefore()) { db.prepare("UPDATE wa_outbox SET status = 'test' WHERE id = ?").run(row.id); return; }
+    if (!gw.linked()) { db.prepare("UPDATE wa_outbox SET status = 'waiting for link' WHERE id = ?").run(row.id); return; }
+    const toClient = !row.user_id && row.kind !== 'otp';
+    const queue = row.kind === 'reply' ? 'reply' : row.kind === 'campaign' ? 'bulk' : 'high';
+    db.prepare("UPDATE wa_outbox SET status = 'sending' WHERE id = ?").run(row.id);
+    try {
+      const r = await gw.send({ to: row.to_phone, text: row.text, queue, marketing: toClient && queue !== 'reply', doc: row.doc || null });
+      db.prepare("UPDATE wa_outbox SET status = 'sent', provider_id = ? WHERE id = ?").run(r.id || '', row.id);
+    } catch (e) {
+      db.prepare('UPDATE wa_outbox SET status = ?, error = ? WHERE id = ?').run(e.code === 503 ? 'waiting for link' : e.retryTomorrow ? 'limit reached' : 'failed', String(e.message).slice(0, 300), row.id);
+    }
+  }
+  // When the phone links again, messages from the last day go out (sign-in codes only if under 5 minutes old).
+  if (ctx.wa) ctx.wa.onLinked(() => db.prepare("SELECT * FROM wa_outbox WHERE status = 'waiting for link' AND at > ? ORDER BY id").all(Date.now() - 864e5)
+    .forEach(r => { if (r.kind === 'otp' && Date.now() - r.at > 5 * 60e3) return db.prepare("UPDATE wa_outbox SET status = 'expired' WHERE id = ?").run(r.id); gatewaySend(r); }));
   function queueWA({ phone, name, userId, kind, text, doc, status = 'queued', sendAfter = 0 }) {
     const to = waNumber(phone); if (!to) return null;
     const info = db.prepare('INSERT INTO wa_outbox (at,to_phone,to_name,user_id,kind,text,doc,status,send_after) VALUES (?,?,?,?,?,?,?,?,?)').run(Date.now(), to, name || '', userId || '', kind, text, doc || '', status, sendAfter);
@@ -200,8 +219,8 @@ module.exports = function messaging(ctx) {
     const code = String(crypto.randomInt(100000, 1000000)), n = row && now - row.sent < 3600e3 ? row.n + 1 : 1;
     db.prepare('INSERT INTO otp VALUES (?,?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET hash = excluded.hash, expires = excluded.expires, tries = 0, sent = excluded.sent, n = excluded.n').run(u.id, otpHash(u.id, code), now + 5 * 60e3, 0, now, n);
     queueWA({ phone: u.phone, name: u.name, userId: u.id, kind: 'otp', text: code });
-    if (!WA_LIVE) console.log(`[test mode] WhatsApp sign-in code for ${u.name}: ${code}`);
-    res.json({ ok: true, to: mask(u.phone), test: !WA_LIVE });
+    if (!waReal()) console.log(`[test mode] WhatsApp sign-in code for ${u.name}: ${code}`);
+    res.json({ ok: true, to: mask(u.phone), test: !waReal() });
   });
   app.post('/api/otp/verify', (req, res) => {
     const u = ctx.findLogin(String(req.body.login || '')), code = String(req.body.code || '').replace(/\D/g, '');
@@ -245,7 +264,7 @@ module.exports = function messaging(ctx) {
   });
 
   /* ---------- Settings for my alerts; outbox for the main login ---------- */
-  app.get('/api/prefs', auth, (req, res) => res.json({ ...prefsOf(req.user.id), push: !!db.prepare('SELECT 1 FROM push_subs WHERE user_id = ?').get(req.user.id), waLive: WA_LIVE }));
+  app.get('/api/prefs', auth, (req, res) => res.json({ ...prefsOf(req.user.id), push: !!db.prepare('SELECT 1 FROM push_subs WHERE user_id = ?').get(req.user.id), waLive: waReal() }));
   app.post('/api/prefs', auth, (req, res) => {
     const b = req.body || {}, wa = {};
     Object.entries(b.wa || {}).forEach(([k, v]) => { if (/^[a-z]{2,20}$/.test(k)) wa[k] = !!v; });
@@ -254,7 +273,7 @@ module.exports = function messaging(ctx) {
   });
   app.get('/api/outbox', auth, (req, res) => {
     if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Super Admin only' });
-    res.json({ live: WA_LIVE, wa: db.prepare('SELECT * FROM wa_outbox ORDER BY id DESC LIMIT 150').all().map(r => r.kind === 'otp' && WA_LIVE ? { ...r, text: '••••••' } : r), mail: db.prepare('SELECT * FROM mail_outbox ORDER BY id DESC LIMIT 100').all() });
+    res.json({ live: waReal(), wa: db.prepare('SELECT * FROM wa_outbox ORDER BY id DESC LIMIT 150').all().map(r => r.kind === 'otp' && waReal() ? { ...r, text: '••••••' } : r), mail: db.prepare('SELECT * FROM mail_outbox ORDER BY id DESC LIMIT 100').all() });
   });
 
   return { onDataChange, alert, recipients, queueWA, queueMail, daily };

@@ -767,3 +767,28 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 .ag-card svg.lucide{width:15px;height:15px;vertical-align:-3px}
 .ag-msg{white-space:pre-wrap;background:var(--green-50);border:1px solid #bfe6cf;border-radius:10px;padding:9px 11px;margin:8px 0;font-size:13px;max-width:640px;overflow-wrap:anywhere}
 .ag-msg.in{background:#f4f5f7;border-color:var(--line)}
+/* WhatsApp inbox and campaigns */
+.wa-qr{background:#fff;padding:10px;border-radius:12px;border:1px solid var(--line);width:230px;max-width:100%}
+.wa-qr svg{width:100%;height:auto;display:block}
+.wa-inbox{display:grid;grid-template-columns:320px minmax(0,1fr);gap:14px;margin-top:14px}
+.wa-list{border:1px solid var(--line);border-radius:12px;max-height:620px;overflow:auto;background:var(--card,#fff)}
+.wa-lh{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;gap:8px}
+.wa-c{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.wa-c:hover,.wa-c.on{background:var(--blue-50,#eef4ff)}
+.wa-c .cnt{background:var(--red);color:#fff;border-radius:10px;font-size:10.5px;padding:1px 6px}
+.wa-last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px}
+.wa-thread{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;background:var(--card,#fff)}
+.wa-msgs{max-height:480px;overflow:auto;padding:8px 2px;display:flex;flex-direction:column;gap:6px}
+.wa-b{max-width:78%;padding:7px 10px;border-radius:10px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+.wa-b.in{background:#f2f3f5;align-self:flex-start}
+.wa-b.out{background:#dcf8c6;align-self:flex-end}
+.wa-b.out.bot{background:#e7f0ff}
+.wa-meta{font-size:10.5px;color:#6b7280;margin-top:3px}
+.wa-note{align-self:center;font-size:11px;color:#6b7280;background:#f6f7f9;border-radius:8px;padding:2px 8px}
+.red-t{color:var(--red)}
+.cp-pick{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.cp-row{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-bottom:1px solid var(--line);margin:0;font-weight:400}
+.cp-row.off{opacity:.5}
+@media (max-width:760px){.wa-inbox{grid-template-columns:1fr}.wa-list{max-height:300px}.wa-b{max-width:92%}}
+.form .cp-row,.cp-row{display:flex!important;flex-direction:row!important;align-items:center;gap:10px}
+.cp-row input[type=checkbox]{width:auto;flex:none;margin:0}

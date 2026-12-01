@@ -25,6 +25,10 @@ function migrateRoles() {
     Object.entries(DEFAULT_FEATS).forEach(([r, f]) => { const cur = S.roleFeats[r]; S.roleFeats[r] = cur ? [...new Set([...cur, ...f.filter(x => ['recipes', 'codes', 'export', 'approveSample'].includes(x))])] : f; });
     S.settings.mig3 = 1; changed = true;
   }
+  if (S.settings && !S.settings.mig9) { // marketing campaigns
+    ['Marketing Head', 'Sales Executive'].forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('campaigns')) p.splice(3, 0, 'campaigns'); });
+    S.settings.mig9 = 1; changed = true;
+  }
   if (S.settings && !S.settings.mig8) { // follow-up agent
     ['Marketing Head', 'Sales Executive', 'Accounts'].forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('agent')) p.splice(2, 0, 'agent'); });
     const mh = S.roleFeats['Marketing Head'] || DEFAULT_FEATS['Marketing Head'] || []; if (!mh.includes('agent')) S.roleFeats['Marketing Head'] = [...mh, 'agent'];

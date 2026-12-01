@@ -4,14 +4,14 @@
 
 FEATURES.push(['agent', 'Follow-up agent settings (hours, cadence, auto-send)', 'agent']);
 DEFAULT_FEATS['Marketing Head'] = [...new Set([...(DEFAULT_FEATS['Marketing Head'] || []), 'agent'])];
-NAV[1][1].push(['agent', 'bot', 'Follow-up Agent']);
-TITLES.agent = 'Follow-up Agent';
-PAGE_INFO.agent = 'WhatsApp and mail follow-ups written for you: new leads, quotations, payments, samples and dispatches';
+NAV[1][1].push(['agent', 'bot', 'AI Automation']);
+TITLES.agent = 'AI Automation';
+PAGE_INFO.agent = 'WhatsApp linked by QR, the reply bot and its inbox, and follow-ups for leads, quotations, payments, samples and dispatches';
 ALERT_TYPES.push(['agent', 'Follow-ups to approve']);
 
 const AG_KIND = { lead: ['New lead', 'target'], quote: ['Quotation', 'file-text'], payment: ['Payment', 'wallet'], sample: ['Sample', 'test-tubes'], dispatch: ['Dispatch', 'truck'], reply: ['Client reply', 'message-circle'] };
 const AG_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-let agTab = 'todo', AG = null;
+let agTab = 'wa', AG = null;
 const agTime = t => t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 
 PAGES.agent = () => { setTimeout(agLoad, 0); return `<div id="agBox">${emptyBox('bot', 'Loading follow-ups…')}</div>`; };
@@ -25,18 +25,19 @@ function agDraw() {
   const week = Date.now() - 7 * 864e5;
   const lists = { todo: by(['draft']), next: by(['planned', 'approved']), sent: by(['sent']), stopped: by(['stopped', 'skipped']) };
   const status = !c.on ? '<span class="pill red">Off</span>' : `<span class="pill green">On</span> <span class="pill">${c.mode === 'auto' ? 'Sends by itself' : 'Asks before sending'}</span>`;
-  const tabs = [['todo', `To approve (${lists.todo.length})`], ['next', `Scheduled (${lists.next.length})`], ['sent', 'Sent'], ['stopped', 'Stopped'], ['inbox', 'Client replies'], ['optout', 'Do not message']];
+  const tabs = [['wa', 'WhatsApp'], ['todo', `Follow-ups to approve (${lists.todo.length})`], ['next', `Scheduled (${lists.next.length})`], ['sent', 'Sent'], ['stopped', 'Stopped'], ['optout', 'Do not message']];
   box.innerHTML = `
   <div class="card"><h3>${status}<span class="sp"></span>
     <button class="btn sm" onclick="agRun()"><i data-lucide="refresh-cw"></i> Check now</button>
     ${AG.canSettings ? `<button class="btn sm" onclick="agTest()"><i data-lucide="sparkles"></i> Try a sample</button><button class="btn sm p" onclick="agSettings()"><i data-lucide="sliders-horizontal"></i> Settings</button>` : ''}</h3>
     <div class="muted small">Office hours ${c.from}:00 to ${c.to}:00 IST, ${c.days.map(d => AG_DAYS[d]).join(', ')}, not on holidays · one message a day per client, ${c.gap} days apart for the same item ·
-      Writing: ${AG.groq ? `<b>Groq</b> (${esc(AG.model)}), ${AG.usage.calls} messages today` : '<b>standard texts</b> (Groq key not set)'} · WhatsApp: ${AG.waLive ? 'live' : 'test mode (kept in the outbox)'}
+      Writing: ${AG.groq ? `<b>Groq</b> (${esc(AG.model)}), ${AG.usage.calls} messages today` : '<b>standard texts</b> (Groq key not set)'} · WhatsApp: ${AG.waLive ? 'live' : AG.waSim ? 'simulated phone (testing)' : 'not linked: test mode (kept in the outbox)'}
       ${AG.inHours ? '' : ' · <b>outside office hours now</b>: messages wait for the next working morning'}</div></div>
   <div class="grid g4" style="margin-top:16px">${kpi('inbox', lists.todo.length, 'Waiting for your OK')}${kpi('clock', lists.next.length, 'Scheduled')}${kpi('send', lists.sent.filter(t => t.sent > week).length, 'Sent this week')}${kpi('message-circle', ts.filter(t => t.status === 'stopped' && /replied/.test(t.note || '')).length, 'Clients replied')}</div>
   <div class="card" style="margin-top:16px"><div class="tabs">${tabs.map(([k, t]) => `<button class="${agTab === k ? 'on' : ''}" onclick="agTab='${k}';agDraw()">${t}</button>`).join('')}</div>
-    <div id="agList">${agTab === 'inbox' ? agInbox() : agTab === 'optout' ? agOptout() : agRows(lists[agTab], agTab)}</div></div>`;
+    <div id="agList">${agTab === 'wa' ? waShell() : agTab === 'optout' ? agOptout() : agRows(lists[agTab], agTab)}</div></div>`;
   if (window.lucide) lucide.createIcons();
+  if (agTab === 'wa') waLoad();
 }
 function agHead(t) {
   const [k, ic] = AG_KIND[t.kind] || [t.kind, 'bot'];
@@ -97,7 +98,7 @@ async function agTest() {
     <div class="muted small">Mail: <b>${esc(x.subject || '')}</b></div><div class="ag-msg">${esc(x.mail || '')}</div>`;
 }
 function agSettings() {
-  const c = AG.cfg, k = c.kinds, L = { lead: 'New leads (days after the lead)', quote: 'Quotations (days after sending)', payment: 'Payments (days from due date, minus = before)', sample: 'Samples (days after sending)', dispatch: 'Dispatch message (same day)', reply: 'Draft replies when a client writes' };
+  const c = AG.cfg, k = c.kinds, L = { lead: 'New leads (days after the lead)', quote: 'Quotations (days after sending)', payment: 'Payments (days from due date, minus = before)', sample: 'Samples (days after sending)', dispatch: 'Dispatch message (same day)', };
   modal('Follow-up agent settings', `<div class="form">
     <label class="chk full"><input type="checkbox" id="ag_on" ${c.on ? 'checked' : ''}> Agent is on</label>
     <label>How it sends<select id="ag_mode"><option value="ask" ${c.mode === 'ask' ? 'selected' : ''}>Ask first: the owner approves each message</option><option value="auto" ${c.mode === 'auto' ? 'selected' : ''}>Auto: sends by itself (replies to clients always wait for approval)</option></select></label>
@@ -113,7 +114,7 @@ function agSettings() {
 }
 async function agSave() {
   const kinds = {};
-  Object.keys(AG.cfg.kinds).forEach(x => { kinds[x] = { on: val('agk_' + x) }; if ($('#agd_' + x)) kinds[x].days = val('agd_' + x).split(/[,\s]+/).filter(Boolean).map(Number).filter(Number.isFinite); });
+  Object.keys(AG.cfg.kinds).forEach(x => { if (!$('#agk_' + x)) return; kinds[x] = { on: val('agk_' + x) }; if ($('#agd_' + x)) kinds[x].days = val('agd_' + x).split(/[,\s]+/).filter(Boolean).map(Number).filter(Number.isFinite); });
   const b = { on: val('ag_on'), mode: val('ag_mode'), tone: val('ag_tone'), from: +val('ag_from'), to: +val('ag_to'), gap: +val('ag_gap'), wa: val('ag_wa'), mail: val('ag_mail'), sign: val('ag_sign'),
     days: [...document.querySelectorAll('.ag_day:checked')].map(e => +e.value), kinds };
   try { await api('/api/agent/config', b); closeModal(); toast('Agent settings saved'); agLoad(); } catch (e) { toast(e.message); }

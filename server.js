@@ -75,7 +75,7 @@ const MODULE_KEYS = {
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans', 'learn'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
-  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: []
+  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: [], campaigns: []
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'leaves', 'results']; // attendance: only through check-in / check-out (attendance.js) or HR
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
@@ -499,7 +499,8 @@ if (process.env.BACKUPS !== 'off') { setTimeout(backupNow, 60e3).unref(); setInt
 
 /* Alerts, phone notifications, WhatsApp and client messages (messaging.js). */
 const { T } = require('./messages');
-const MSG_CTX = { app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET, canWrite, putKV, UPLOADS, grp };
+const MSG_CTX = { app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T, findLogin, QUIET, canWrite, putKV, UPLOADS, grp, DATA_DIR };
+require('./wagateway')(MSG_CTX); // before messaging: WhatsApp through the linked phone
 const MSG = require('./messaging')(MSG_CTX);
 onDataChange = MSG.onDataChange;
 require('./mail')(MSG_CTX);
@@ -510,6 +511,8 @@ require('./attendance')(MSG_CTX);
 require('./docs')(MSG_CTX);
 require('./learning')(MSG_CTX);
 require('./ai')(MSG_CTX);
+require('./wabot')(MSG_CTX);
+require('./campaigns')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 server.requestTimeout = 60 * 60e3; // big training videos on slow lines

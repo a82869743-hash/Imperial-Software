@@ -452,3 +452,27 @@ keys, Tally connector. Groq is connected for the follow-up agent (section 12). S
 - **Models**: `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b` (`GROQ_MODEL` to change). No Qwen.
 - Tables: `agent_tasks` (every follow-up and why), `agent_optout`, `wa_inbox`, `agent_usage`. Test-mode endpoint
   `/api/agent/inbound-test` (main login, only while WhatsApp is not live) simulates a client reply.
+
+## 13. WhatsApp by QR, reply bot and campaigns (Dec 2026)
+
+Built from the GK Auto Herb WhatsApp agent spec, adapted to Imperial.
+- `wagateway.js`: Baileys linked device (QR on AI Automation → WhatsApp). 1-to-1 text only; groups, status,
+  broadcasts, newsletters ignored; `@lid` mapped to the phone number; staff messages typed on the phone come through as
+  `from_me` (bot steps back), echoes of our own sends skipped. Queues reply → high → bulk with the spec's limits
+  (`wa_sendlog`). Every WhatsApp send in the app (alerts, sign-in codes, follow-ups, e-invoices) goes through it when
+  linked; linked before but offline = "waiting for link", sent when the phone is back. `WA_GATEWAY=simulate` +
+  `/api/wa/sim-incoming` for tests without a phone; `WA_FAST` speeds up every delay in tests.
+- `wabot.js`: 3.5 s burst join → duplicate check → audience (client from Clients by last 10 digits; lead from
+  Leads/Samples or a bot-answered chat in 90 days; new lead by business words in English, Hindi, Gujarati; unknown)
+  → person chatting (2 h or rest of the day, stored in `wa_human`) → never-reply list → bot off → wait 20 s / 75 s →
+  Groq JSON `{reply, intent, action, about_business}` with the client's orders, payments, quotations, samples,
+  dispatches and price list → server-side action (new_inquiry, sample_request, payment_update, document_request,
+  handoff → team alerted) → sanitized reply through the reply queue → `wa_inbox`. Unknown numbers with
+  about_business false get silence. New numbers asking about products become Leads (source WhatsApp). Groq down →
+  keyword rules (never for unknown numbers; the holding reply at most once per 12 h).
+- `campaigns.js` + `public/campaigns.js`: Marketing Campaigns page; pick clients/leads (filters, select all) or paste
+  numbers; `{name}` `{company}`; optional AI wording per person; office hours only; progress per person; pause,
+  resume, cancel; STOP list and never-reply list skipped; daily-limit hits retry the next day.
+- `public/whatsapp.js`: the WhatsApp tab (QR, bot switch, never-reply list, chats with bot replies and actions, reply
+  as the team, mark handled, let the bot answer again).
+- `libsignal` is pinned to the npm registry copy (package.json `overrides`) so `npm ci` needs no git.

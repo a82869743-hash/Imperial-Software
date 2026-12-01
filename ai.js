@@ -382,24 +382,16 @@ Reply with JSON only: {"whatsapp": "...", "subject": "...", "email": "..."}`;
 
   /* ---------- Client messages coming in (WhatsApp webhook) ---------- */
   const STOP_WORDS = /^\s*(stop|unsubscribe|don'?t message|do not message|no more messages|band karo|mat bhejo)\b/i;
-  function inbound({ phone, name, text, id }) {
-    const p = waNum(phone); if (!p || !text) return;
-    const r = db.prepare('INSERT OR IGNORE INTO wa_inbox (at,phone,name,text,provider_id) VALUES (?,?,?,?,?)').run(Date.now(), p, name || '', String(text).slice(0, 4000), id || crypto.randomUUID());
-    if (!r.changes) return;
-    if (STOP_WORDS.test(text)) { db.prepare('INSERT OR IGNORE INTO agent_optout VALUES (?,?,?)').run(p, Date.now(), 'client'); db.prepare("UPDATE agent_tasks SET status = 'stopped', note = 'Client asked not to be messaged' WHERE phone = ? AND status IN ('planned','draft','approved')").run(p); return; }
-    // Open sequences to this number stop (payments wait for the team); a reply is drafted for the owner to approve.
-    const open = db.prepare("SELECT * FROM agent_tasks WHERE phone = ? AND status IN ('planned','draft','approved') AND kind NOT IN ('payment','reply')").all(p);
-    open.forEach(t => stopSeq(t.kind, t.ref, `${t.client} replied on WhatsApp`));
-    const lastT = db.prepare("SELECT * FROM agent_tasks WHERE phone = ? AND kind != 'reply' AND facts IS NOT NULL ORDER BY COALESCE(sent, created) DESC LIMIT 1").get(p);
-    const c = cfg(), crm = lastT ? null : byPhone(p);
-    const client = lastT ? lastT.client : crm ? crm.client : (name || '+' + p);
-    const owner = lastT ? lastT.owner : crm && crm.owner ? crm.owner : (ctx.recipients ? ctx.recipients({ module: 'leads', div: crm && crm.div }).filter(u => u.role === 'Sales Executive').map(u => u.id).join(',') || ctx.recipients({ module: 'leads' }).map(u => u.id).join(',') : '');
-    const facts = { ...(lastT ? JSON.parse(lastT.facts || '{}') : crm ? crm.facts : { client }), client_message: String(text).slice(0, 1500) };
-    if (!c.on || !c.kinds.reply.on) { (owner.split(',').map(uById).filter(Boolean)).forEach(u => addNotifs([{ to: u.id, text: `WhatsApp from ${client}: ${String(text).slice(0, 120)}`, link: '/#agent' }])); return; }
-    db.prepare(`INSERT INTO agent_tasks (k,kind,ref,step,div,client,person,phone,email,owner,facts,goal,why,due,status,created) VALUES (?,?,?,0,?,?,?,?,?,?,?,?,?,?,'planned',?)`)
-      .run('reply:wa:' + r.lastInsertRowid, 'reply', 'wa:' + r.lastInsertRowid, lastT ? lastT.div : crm ? crm.div : '', client, lastT ? lastT.person : crm ? crm.facts.contact_person : name || '', p, '', owner, JSON.stringify(facts), GOALS.reply[0], `${client} wrote on WhatsApp: "${String(text).slice(0, 140)}"`, Date.now(), Date.now());
-    setTimeout(() => tick(true).catch(() => {}), 50);
+  // A client wrote (WhatsApp): STOP puts the number on the do-not-message list; otherwise the open follow-ups
+  // to this number stop (payment reminders wait for the team). The reply itself is the reply bot's job (wabot.js).
+  function clientWrote(phone, text) {
+    const p = waNum(phone); if (!p) return '';
+    if (STOP_WORDS.test(text || '')) { db.prepare('INSERT OR IGNORE INTO agent_optout VALUES (?,?,?)').run(p, Date.now(), 'client'); db.prepare("UPDATE agent_tasks SET status = 'stopped', note = 'Client asked not to be messaged' WHERE phone = ? AND status IN ('planned','draft','approved')").run(p); return 'stop'; }
+    db.prepare("SELECT * FROM agent_tasks WHERE phone = ? AND status IN ('planned','draft','approved') AND kind NOT IN ('payment','reply')").all(p).forEach(t => stopSeq(t.kind, t.ref, `${t.client} replied on WhatsApp`));
+    return '';
   }
+  // Meta webhook / test endpoint → the reply bot.
+  const inbound = ({ phone, name, text, id }) => ctx.bot ? ctx.bot.incoming({ from: waNum(phone), name, text, id, from_me: false }) : clientWrote(phone, text);
   // Who is this number in the CRM: client, lead or sample request.
   function byPhone(p) {
     const m = r => [r.whatsapp, r.phone].some(x => x && waNum(x) === p);
@@ -449,7 +441,7 @@ Reply with JSON only: {"whatsapp": "...", "subject": "...", "email": "..."}`;
     const rows = db.prepare('SELECT * FROM agent_tasks ORDER BY CASE status WHEN \'draft\' THEN 0 WHEN \'approved\' THEN 1 WHEN \'planned\' THEN 2 ELSE 3 END, COALESCE(sent, due) DESC LIMIT 400').all().filter(t => t.kind && KIND[t.kind] && visible(req.user, t));
     const u = db.prepare('SELECT * FROM agent_usage WHERE day = ?').get(todayStr()) || { calls: 0, tokens: 0, fails: 0 };
     const inbox = db.prepare('SELECT * FROM wa_inbox ORDER BY id DESC LIMIT 30').all().filter(m => rows.some(t => t.phone === m.phone) || req.user.role === 'Super Admin');
-    res.json({ cfg: cfg(), canSettings: canSettings(req.user), groq: !!KEY(), model: MODELS[0], waLive: !!(process.env.WA_TOKEN && process.env.WA_PHONE_ID), usage: u,
+    res.json({ cfg: cfg(), canSettings: canSettings(req.user), groq: !!KEY(), model: MODELS[0], waLive: !!(process.env.WA_TOKEN && process.env.WA_PHONE_ID) || !!(ctx.wa && ctx.wa.linked() && !ctx.wa.SIM), waSim: !!(ctx.wa && ctx.wa.SIM), usage: u,
       inHours: inHours(Date.now(), cfg()), tasks: rows.map(pub), inbox, optout: db.prepare('SELECT * FROM agent_optout ORDER BY at DESC').all() });
   });
   app.post('/api/agent/config', auth, (req, res) => {
@@ -535,6 +527,6 @@ Reply with JSON only: {"whatsapp": "...", "subject": "...", "email": "..."}`;
     res.json({ ok: true });
   });
 
-  ctx.agent = { plan, tick, inbound, cfg, check };
+  ctx.agent = { plan, tick, inbound, cfg, check, clientWrote, stopSeq, groq, coName, prodName, secrets, waNum, KEY };
   return ctx.agent;
 };

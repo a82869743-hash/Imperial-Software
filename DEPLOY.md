@@ -124,6 +124,18 @@ client writes. Settings are in **Follow-up Agent → Settings** (main login and 
   follow-ups and a reply is drafted for the owner; "STOP" puts the number on the do-not-message list.
 - Mail replies are seen from the synced Outlook mailboxes.
 
+### WhatsApp by QR, reply bot and campaigns
+Leave `WA_TOKEN` empty to use the company phone itself: **AI Automation → WhatsApp → Link WhatsApp**, then on the phone
+WhatsApp → Linked devices → Link a device → scan the QR (main login or Marketing Head). The phone stays the main device;
+the link is saved in `/data/wa-auth` and reconnects after restarts. The server needs outbound access to `web.whatsapp.com`.
+- **Reply bot** (`wabot.js`): replies only to clients and real leads, silent for friends and family, quiet for the rest
+  of the day once someone types in that chat on the phone. Switch and "Never reply to" list on the same page.
+- **Limits** (`wagateway.js`): replies 1.2–2.5 s apart, max 40 a day per number; marketing 3 min apart per number,
+  5 a day per number, 1 campaign message a day per number, 30 an hour; campaigns 45–120 s apart with 5–12 minute breaks.
+- **Campaigns**: Sales & CRM → Marketing Campaigns.
+- Linking a phone this way is not the official WhatsApp Business API. WhatsApp can block numbers that send a lot of
+  unwanted messages, so keep campaigns to people who know you, and keep the "Reply STOP" line on.
+
 ### Phone app and notifications
 The CRM can be installed from the browser (Android: menu → Install app; iPhone: Share → Add to Home Screen).
 Each person turns on phone notifications in **My account**. HTTPS is required, which the Docker setup provides.
