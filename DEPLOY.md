@@ -136,6 +136,19 @@ the link is saved in `/data/wa-auth` and reconnects after restarts. The server n
 - Linking a phone this way is not the official WhatsApp Business API. WhatsApp can block numbers that send a lot of
   unwanted messages, so keep campaigns to people who know you, and keep the "Reply STOP" line on.
 
+### Agents and approvals (phase 1)
+- **Approvals** (`approvals.js`): every item that needs an OK pops up on the approver's dashboard and goes to their
+  WhatsApp. They reply `A12` to approve or `R12 reason` to reject (from the WhatsApp number on their login), or
+  `pending` for the list. Reminder after 4 office hours, Daddy and Kaka after 24 hours.
+- **Who approves**: quotations and new sales orders: Marketing Head (`approveQuote`, `approveOrder`); payments received:
+  Accounts (`confirmReceipt`); campaigns from sales executives: Marketing Head; plus the existing work order, PO,
+  vendor, QA, sample and leave approvals.
+- **Order agent** reads client POs from WhatsApp and work mail and drafts the sales order for confirmation.
+- **Payments agent** reads client WhatsApp messages and screenshots, bank alert mails, bank SMS (`PAY_SMS_KEY`) and
+  uploaded statements (Payments → Money received → Upload bank statement).
+- **Owner brief**: Gujarati WhatsApp at 8:30 to the owner logins (Daddy, Kaka) with a WhatsApp number on their login.
+- **Control Center**: AI Automation → Control Center: switches, emergency stop, brief settings, activity log.
+
 ### Phone app and notifications
 The CRM can be installed from the browser (Android: menu → Install app; iPhone: Share → Add to Home Screen).
 Each person turns on phone notifications in **My account**. HTTPS is required, which the Docker setup provides.

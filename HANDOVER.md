@@ -476,3 +476,23 @@ Built from the GK Auto Herb WhatsApp agent spec, adapted to Imperial.
 - `public/whatsapp.js`: the WhatsApp tab (QR, bot switch, never-reply list, chats with bot replies and actions, reply
   as the team, mark handled, let the bot answer again).
 - `libsignal` is pinned to the npm registry copy (package.json `overrides`) so `npm ci` needs no git.
+
+## 14. Phase 1 agents: approvals, orders, payments, owner brief (Dec 2026)
+
+Decisions from the owner: Marketing Head approves every quotation; a person confirms every new order; payments read
+from every source; no automatic credit hold but a warning popup; owner brief 8:30 Gujarati; Marketing Head approves
+sales executives' campaigns; vendor WhatsApp allowed; approvals as a dashboard popup and on WhatsApp.
+- `approvals.js`: `approvals` table kept in step with the data (kinds wo, po, vendor, leave, lot, sample, pay_hold,
+  quote, order, receipt, campaign). Executors do the same as the app's buttons, through `ctx.saveKV` (save + hooks).
+  WhatsApp to approvers (`approval_ask` in three languages); staff replies are handled in `wabot.js` before the
+  customer bot (staff never get a customer reply). Reminders and escalation in office hours. `agent_log` table.
+- `agents.js`: order agent (`PO_WORDS` + Groq extraction → `orders` "Awaiting confirmation" with checks), payments
+  agent (`pay_matches`, parser for amount/UTR/payer, matching by amount ±0.5% and name), `ctx.onMail` from `mail.js`,
+  owner brief and instant notes (big order, big payment, complaint), Control Center config (`meta.agents`).
+- `wagateway.js` now passes photos and PDFs (saved to uploads, 10 MB max) for payment screenshots.
+- `public/approvals2.js`: popup and polling (`/api/approvals` every 20 s), quotation approval flow (`sendSim`),
+  overdue warning in `saveOrder` and before dispatch (`nextStage`), Payments → Money received with statement upload,
+  Control Center tab.
+- Test: `ph1.js` style end to end (sample approved by WhatsApp reply, quotation popup → PDF mail, WhatsApp PO →
+  confirmed by WhatsApp → payment plan, UTR on WhatsApp → Accounts confirms → thank-you, SMS, statement, screenshot,
+  overdue warning, campaign approval, owner brief, emergency stop).

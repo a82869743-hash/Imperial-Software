@@ -174,7 +174,7 @@ module.exports = function agent(ctx) {
   };
   let planning = false;
   function plan() {
-    const c = cfg(); if (!c.on || planning) return 0;
+    const c = cfg(); if (!c.on || planning || (ctx.agentsStopped && ctx.agentsStopped())) return 0;
     planning = true; let n = 0;
     try {
       const today = todayStr();
@@ -343,7 +343,7 @@ Reply with JSON only: {"whatsapp": "...", "subject": "...", "email": "..."}`;
   };
   let ticking = false;
   async function tick(force) {
-    const c = cfg(); if (!c.on || ticking) return;
+    const c = cfg(); if (!c.on || ticking || (ctx.agentsStopped && ctx.agentsStopped())) return;
     ticking = true;
     try {
       const now = Date.now();

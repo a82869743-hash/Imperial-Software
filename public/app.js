@@ -384,7 +384,7 @@ const FEATURES = [
   ['codes', 'See internal product codes', 'products'],
   ['export', 'Export to Excel', 'clients']
 ];
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'approveQuote', 'approveOrder'], Accounts: ['salary', 'export', 'confirmReceipt'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const tplFeats = role => (S.roleFeats || {})[role] ?? DEFAULT_FEATS[role] ?? [];
 const pagesOf = u => u.role === 'Super Admin' ? ['*'] : u.mods || S.roles[u.role] || [];
 const featsOf = u => u.role === 'Super Admin' ? ['*'] : u.feats || tplFeats(u.role);
@@ -626,7 +626,7 @@ PAGES.orders = () => `<div class="toolbar"><button class="btn p" onclick="orderF
     return `<tr><td>${o.id}<div class="muted small">${o.date}</div></td><td><b>${esc(o.client)}</b><div class="muted small">${o.export ? '<i data-lucide="globe"></i> Export · ' + o.country + (o.lc ? ' · LC' : '') : '<i data-lucide="map-pin"></i> Local'}</div></td><td>${prod(o.productId).name}</td><td>${o.qty} ${o.unit}</td><td>${money(tot, o.currency)}</td>
     <td>${o.poReceived ? `<span class="pill green">${esc(o.poNo)}</span>` : `<span class="pill amber">No PO · approved by "${esc(o.approvedBy)}"</span>`}</td>
     <td>${o.terms.map(t => t.pct).join(' / ')}</td><td><div class="bar"><i style="width:${Math.min(100, paid / tot * 100)}%"></i></div><span class="small muted">${money(paid, o.currency)}</span></td><td>${statusPill(o.status)}</td>
-    <td>${wo ? `<a class="btn sm" href="#workorders/${wo.id}">${wo.id}</a>` : `<button class="btn sm p" onclick="createWO('${o.id}')">Create WO</button>`}</td></tr>`; }).join('')}</table></div>`;
+    <td>${wo ? `<a class="btn sm" href="#workorders/${wo.id}">${wo.id}</a>` : o.status === 'Awaiting confirmation' ? `<button class="btn sm p" onclick="apOpenRef('order','${o.id}')">Confirm order</button>` : o.status === 'Rejected' ? '' : `<button class="btn sm p" onclick="createWO('${o.id}')">Create WO</button>`}</td></tr>`; }).join('')}</table></div>`;
 function orderForm(inqId) {
   const q = inqId ? S.inquiries.find(x => x.id === inqId) : {};
   const exp = q.country && q.country !== 'India';
@@ -754,7 +754,7 @@ function makeWO(o) {
   S.workorders.unshift(wo); o.status = o.status === 'Awaiting payment' ? 'Awaiting payment' : 'In production';
   return wo;
 }
-function createWO(oid) { const wo = makeWO(S.orders.find(o => o.id === oid)); toast(wo.id + ' created'); location.hash = 'workorders/' + wo.id; }
+function createWO(oid) { const o0 = S.orders.find(o => o.id === oid); if (['Awaiting confirmation', 'Rejected'].includes(o0.status)) return toast('Confirm the order first'); const wo = makeWO(o0); toast(wo.id + ' created'); location.hash = 'workorders/' + wo.id; }
 const stagesBar = w => `<div class="stages">${flowOf(w).map((s, i) => `<div class="stage ${i < w.stage || (i === lastStage(w) && w.stage === i && w.photos.length) ? 'done' : i === w.stage ? 'cur' : ''}"><span class="dot">${i < w.stage ? '<i data-lucide="check"></i>' : ''}</span>${esc(s.name)}</div>`).join('')}</div>`;
 
 PAGES.workorders = id => {

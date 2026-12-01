@@ -23,7 +23,7 @@ module.exports = function gateway(ctx) {
 
   /* ---------- Connection ---------- */
   const st = { state: 'stopped', qr: '', me: null, error: '', since: Date.now() };
-  let sock = null, starting = false, retry = 0, wantRunning = false;
+  let sock = null, starting = false, retry = 0, wantRunning = false, Bmod = null;
   // A phone finished linking at some point (a QR on screen alone also writes creds.json, without "me").
   const linkedBefore = () => { if (SIM) return true; try { const c = JSON.parse(fs.readFileSync(path.join(AUTH_DIR, 'creds.json'), 'utf8')); return !!(c.me && c.me.id); } catch (e) { return false; } };
   const linked = () => st.state === 'linked';
@@ -33,7 +33,7 @@ module.exports = function gateway(ctx) {
     wantRunning = true; starting = true;
     try {
       if (SIM) { sock = { sim: true }; set('linked'); st.me = { id: '919000000001', name: 'Imperial (simulated)' }; return; }
-      const B = require('@whiskeysockets/baileys'), makeWASocket = B.default || B.makeWASocket;
+      const B = require('@whiskeysockets/baileys'), makeWASocket = B.default || B.makeWASocket; Bmod = B;
       fs.mkdirSync(AUTH_DIR, { recursive: true });
       const { state, saveCreds } = await B.useMultiFileAuthState(AUTH_DIR);
       let version; try { version = (await B.fetchLatestBaileysVersion()).version; } catch (e) { /* use the built-in version */ }
@@ -83,6 +83,19 @@ module.exports = function gateway(ctx) {
     let m = msg || {}; for (let i = 0; i < 3; i++) { const inner = (m.ephemeralMessage || m.viewOnceMessage || m.viewOnceMessageV2 || m.documentWithCaptionMessage || {}).message; if (!inner) break; m = inner; }
     return m.conversation || (m.extendedTextMessage && m.extendedTextMessage.text) || '';
   }
+  // Photos and PDFs (payment screenshots, POs): saved with the uploads, up to 10 MB.
+  function mediaOf(msg) {
+    let m = msg || {}; for (let i = 0; i < 3; i++) { const inner = (m.ephemeralMessage || m.viewOnceMessage || m.viewOnceMessageV2 || m.documentWithCaptionMessage || {}).message; if (!inner) break; m = inner; }
+    if (m.imageMessage) return { type: 'image', caption: m.imageMessage.caption || '', mime: m.imageMessage.mimetype || 'image/jpeg', size: +m.imageMessage.fileLength || 0 };
+    if (m.documentMessage && /pdf|image/.test(m.documentMessage.mimetype || '')) return { type: 'document', caption: m.documentMessage.caption || '', mime: m.documentMessage.mimetype, name: m.documentMessage.fileName || 'document', size: +m.documentMessage.fileLength || 0 };
+    return null;
+  }
+  async function saveMedia(m, md) {
+    if (!Bmod || md.size > 10 * 1024 * 1024) return null;
+    const buf = await Bmod.downloadMediaMessage(m, 'buffer', {}, { logger: require('pino')({ level: 'silent' }), reuploadRequest: sock && sock.updateMediaMessage });
+    const ext = /pdf/.test(md.mime) ? 'pdf' : /png/.test(md.mime) ? 'png' : /webp/.test(md.mime) ? 'webp' : 'jpg', file = require('crypto').randomBytes(16).toString('hex') + '.' + ext;
+    fs.writeFileSync(path.join(ctx.UPLOADS, file), buf); return '/files/' + file;
+  }
   function onMessage(m) {
     try {
       if (!m || !m.key || !m.message) return;
@@ -91,7 +104,9 @@ module.exports = function gateway(ctx) {
       if (/@lid$/.test(jid)) jid = m.key.senderPn || m.key.remoteJidAlt || m.key.participantPn || '';
       if (!/@s\.whatsapp\.net$/.test(jid)) return;
       const from = digits(jid.split('@')[0].split(':')[0]), text = textOf(m.message).trim();
-      if (!from || !text) return; // media with no text is skipped
+      const md = !text && !m.key.fromMe ? mediaOf(m.message) : null;
+      if (from && md) { saveMedia(m, md).then(url => url && incoming({ from, name: m.pushName || '', text: md.caption, id: m.key.id || '', from_me: false, media: { type: md.type, url, name: md.name || '' } })).catch(e => console.error('wa media', e.message)); return; }
+      if (!from || !text) return; // other media with no text is skipped
       if (m.key.fromMe && isEcho(m, from, text)) return;
       incoming({ from, name: m.pushName || '', text, id: m.key.id || '', from_me: !!m.key.fromMe });
     } catch (e) { console.error('wa incoming', e.message); }
@@ -187,7 +202,7 @@ module.exports = function gateway(ctx) {
   // Tests without a phone: a message as if a client (or staff on the phone) wrote it.
   app.post('/api/wa/sim-incoming', auth, (req, res) => {
     if (!SIM || req.user.role !== 'Super Admin') return res.sendStatus(403);
-    const b = req.body || {}; incoming({ from: num(b.from), name: b.name || '', text: String(b.text || ''), id: b.id || 'simin-' + Date.now() + Math.random(), from_me: !!b.from_me, skipWait: !!b.skipWait });
+    const b = req.body || {}; incoming({ from: num(b.from), name: b.name || '', text: String(b.text || ''), id: b.id || 'simin-' + Date.now() + Math.random(), from_me: !!b.from_me, skipWait: !!b.skipWait, media: b.media && /^\/files\/[a-f0-9]{32}\.(jpg|png|pdf|webp)$/.test(b.media.url) ? { type: b.media.type === 'document' ? 'document' : 'image', url: b.media.url, name: String(b.media.name || '') } : undefined });
     res.json({ ok: true });
   });
 

@@ -36,18 +36,46 @@ module.exports = function bot(ctx) {
   /* ---------- Incoming: join quick bursts ---------- */
   const buf = new Map();
   function incoming(m) {
-    const p = num(m.from); if (!p || !m.text) return;
+    const p = num(m.from); if (!p || (!m.text && !m.media)) return;
     if (m.from_me) { // typed by staff on the phone: the bot steps back in this chat
       markHuman(p);
       save({ phone: p, name: '', text: m.text, id: m.id, dir: 'out', by: 'phone', status: 'done' });
       db.prepare("SELECT * FROM agent_tasks WHERE phone = ? AND status IN ('planned','draft','approved') AND kind NOT IN ('payment','reply')").all(p).forEach(t => A().stopSeq && A().stopSeq(t.kind, t.ref, 'The team is chatting with the client'));
       return;
     }
+    // Our own staff writing from their phones: approvals by reply (A12 / R12 reason / pending). Never a customer reply.
+    const staff = ctx.approvals && ctx.approvals.staffByPhone(p);
+    if (staff) {
+      if (db.prepare('SELECT 1 FROM wa_seen WHERE id = ?').get(m.id || '-')) return;
+      db.prepare('INSERT OR IGNORE INTO wa_seen VALUES (?,?)').run(m.id || 'st-' + Date.now() + Math.random(), Date.now());
+      const send = text => { ctx.queueWA({ phone: p, name: staff.name, userId: staff.id, kind: 'reply', text }); save({ phone: p, name: staff.name, text: m.text, dir: 'in', client: staff.name, category: 'staff', reply: text, action: 'approval', status: 'done' }); return true; };
+      Promise.resolve(ctx.approvals.fromStaff(staff, m.text, send)).then(done => { if (done === false) save({ phone: p, name: staff.name, text: m.text, dir: 'in', client: staff.name, category: 'staff', action: 'staff_message', status: 'done' }); }).catch(e => console.error('approval reply', e));
+      return;
+    }
+    // Photos and documents from clients (payment screenshots, POs): to Accounts / the team; nothing from unknown numbers.
+    if (m.media) return media(p, m);
     const b = buf.get(p) || { texts: [], ids: [], name: m.name, skipWait: false };
     b.texts.push(String(m.text).slice(0, 1500)); b.ids.push(m.id || 'x' + Date.now() + Math.random()); b.name = m.name || b.name; b.skipWait = b.skipWait || !!m.skipWait;
     clearTimeout(b.timer);
     b.timer = setTimeout(() => { buf.delete(p); handle(p, b).catch(e => console.error('wa bot', e)); }, 3500 / FAST);
     buf.set(p, b);
+  }
+
+  function media(p, m) {
+    if (db.prepare('SELECT 1 FROM wa_seen WHERE id = ?').get(m.id || '-')) return;
+    db.prepare('INSERT OR IGNORE INTO wa_seen VALUES (?,?)').run(m.id || 'md-' + Date.now() + Math.random(), Date.now());
+    const w = who(p, m.text || ''), clientName = w.client ? w.client.name : w.lead ? w.lead.company : w.sample ? w.sample.client : '';
+    const text = (m.media.type === 'image' ? '📷 Photo' : '📄 ' + (m.media.name || 'Document')) + (m.text ? ': ' + m.text : '');
+    const base = { phone: p, name: m.name, text: text + '\n' + m.media.url, id: m.id, dir: 'in', client: clientName, div: (w.client || w.lead || {}).div || '', category: w.audience };
+    if (w.audience !== 'customer' && w.audience !== 'lead') return save({ ...base, status: 'done', action: 'not_for_bot' });
+    const pending = (getKV('payments', []) || []).some(x => x && same(x.client, clientName) && x.status === 'Pending');
+    if (pending && ctx.payments && (m.media.type === 'image' || /pay|utr|neft|rtgs|imps|receipt|transfer/i.test(m.text || ''))) {
+      ctx.payments.ingest({ source: 'Client WhatsApp screenshot', text: m.text || '', phone: p, client: clientName, file: m.media.url });
+      const r = 'Thank you, received. Our accounts team will check and confirm.';
+      if (!humanActive(p)) reply(p, r);
+      return save({ ...base, reply: humanActive(p) ? '' : r, action: 'payment_update', status: 'needs_attention' });
+    }
+    const id = save({ ...base, status: 'needs_attention', action: 'handoff' }); alertTeam(id, w, base, 'handoff');
   }
 
   /* ---------- Who is it ---------- */
@@ -193,7 +221,7 @@ Reply ONLY with JSON: {"reply": "...", "intent": one of ${JSON.stringify(INTENTS
     const st = settings();
     if (st.blocklist.some(x => last10(x) === last10(p))) return save({ ...base, status: 'done', action: 'blocked_number' });
     if (stop) { const r = w.audience === 'unknown' ? '' : 'Done, you will not get any more messages from us.'; if (r) await reply(p, r); return save({ ...base, status: 'done', action: 'opted_out', reply: r }); }
-    if (!st.enabled) { const id = save({ ...base, status: 'needs_attention', action: 'bot_off' }); return alertTeam(id, w, base, 'bot_off'); }
+    if (!st.enabled || (ctx.agentsStopped && ctx.agentsStopped())) { const id = save({ ...base, status: 'needs_attention', action: 'bot_off' }); return alertTeam(id, w, base, 'bot_off'); }
     // 4. Wait so a person can answer first
     const t0 = Date.now();
     if (!b.skipWait) await sleep((w.audience === 'customer' ? WAIT_CLIENT : WAIT_OTHER) / FAST);
@@ -216,6 +244,12 @@ Reply ONLY with JSON: {"reply": "...", "intent": one of ${JSON.stringify(INTENTS
     if (out) await reply(p, out);
     const id = save({ ...base, intent, reply: out, action: d.generic ? 'generic' : out ? action : 'no_reply_needed', status: needs ? 'needs_attention' : out ? 'replied' : 'done', via });
     if (needs) alertTeam(id, w, base, action);
+    // Agents: payments told on WhatsApp, orders placed on WhatsApp, complaints to the owners.
+    if (w.audience === 'customer' || w.audience === 'lead') {
+      if (ctx.payments && (action === 'payment_update' || /\b(paid|payment (done|made|sent|transferred)|transferred|utr|neft|rtgs|imps|bhej diya|kar diya|jama)\b/i.test(text))) ctx.payments.ingest({ source: 'Client WhatsApp', text, phone: p, client: clientName });
+      if (ctx.orderAgent && (action === 'new_inquiry' || intent === 'order_query')) ctx.orderAgent.ingest({ source: 'WhatsApp', text, phone: p, from_name: clientName || b.name, ref: 'wa:' + id }).catch(e => console.error('order agent', e));
+      if (intent === 'complaint' && ctx.ownerAlert) ctx.ownerAlert(`⚠ ફરિયાદ ${clientName || b.name || '+' + p}: "${text.slice(0, 160)}"`, 'complaint:' + id);
+    }
     return id;
   }
   async function reply(p, text) {

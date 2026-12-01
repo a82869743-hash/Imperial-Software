@@ -66,7 +66,7 @@ module.exports = function campaigns(ctx) {
       for (;;) {
         const gw = ctx.wa, test = !gw || !gw.linkedBefore();
         if (!test && !gw.linked()) break; // waits for the phone
-        if (!inHours()) break;
+        if (!inHours() || (ctx.agentsStopped && ctx.agentsStopped())) break;
         const r = db.prepare(`SELECT r.*, c.text ctext, c.vary, c.stop_line, c.div cdiv FROM campaign_rcpt r JOIN campaigns c ON c.id = r.cid
           WHERE c.status = 'sending' AND (r.status = 'queued' OR (r.status = 'waiting' AND r.retry <= ?)) ORDER BY c.id, r.id LIMIT 1`).get(Date.now());
         if (!r) break;
@@ -91,6 +91,7 @@ module.exports = function campaigns(ctx) {
   db.prepare("UPDATE campaign_rcpt SET status = 'queued' WHERE status = 'sending'").run(); // after a restart
   setInterval(() => run(), 60e3 / Math.min(FAST, 20)).unref();
   if (ctx.wa) ctx.wa.onLinked(() => setTimeout(run, 2000));
+  ctx.campaignsRun = run;
 
   /* ---------- Screens ---------- */
   const counts = id => db.prepare('SELECT status, COUNT(*) n FROM campaign_rcpt WHERE cid = ? GROUP BY status').all(id).reduce((a, r) => (a[r.status] = r.n, a), {});
@@ -121,12 +122,15 @@ module.exports = function campaigns(ctx) {
     if (!list.length) return res.status(400).json({ error: 'Choose at least one person with a WhatsApp number' });
     if (list.length > 1000) return res.status(400).json({ error: 'At most 1000 people in one campaign' });
     const div = String(b.div || '').slice(0, 10);
-    const id = db.prepare("INSERT INTO campaigns (name,text,vary,stop_line,div,by,created,status) VALUES (?,?,?,?,?,?,?,'sending')").run(name, text, b.vary ? 1 : 0, b.stop_line === false ? 0 : 1, div, req.user.name, Date.now()).lastInsertRowid;
+    // Sales executives' campaigns wait for the Marketing Head (or the main login).
+    const approver = req.user.role === 'Super Admin' || (ctx.hasFeat && ctx.hasFeat(req.user, 'agent'));
+    const id = db.prepare('INSERT INTO campaigns (name,text,vary,stop_line,div,by,created,status) VALUES (?,?,?,?,?,?,?,?)').run(name, text, b.vary ? 1 : 0, b.stop_line === false ? 0 : 1, div, req.user.name, Date.now(), approver ? 'sending' : 'awaiting approval').lastInsertRowid;
     const ins = db.prepare("INSERT INTO campaign_rcpt (cid,name,company,phone,status,note) VALUES (?,?,?,?,?,?)");
     let skipped = 0;
     db.transaction(() => list.forEach(r => { const bl = blocked(r.phone); if (bl) skipped++; ins.run(id, r.name, r.company, r.phone, bl ? 'skipped' : 'queued', bl ? 'On the do-not-message list' : ''); }))();
     setTimeout(run, 100);
-    res.json({ ok: true, id, total: list.length, skipped });
+    if (!approver && ctx.approvals) setTimeout(ctx.approvals.sync, 50);
+    res.json({ ok: true, id, total: list.length, skipped, approval: !approver });
   });
   app.post('/api/campaigns/:id/:action', auth, (req, res) => {
     const c = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(+req.params.id);

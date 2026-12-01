@@ -792,3 +792,11 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 @media (max-width:760px){.wa-inbox{grid-template-columns:1fr}.wa-list{max-height:300px}.wa-b{max-width:92%}}
 .form .cp-row,.cp-row{display:flex!important;flex-direction:row!important;align-items:center;gap:10px}
 .cp-row input[type=checkbox]{width:auto;flex:none;margin:0}
+/* Approvals popup, overdue warning, control center */
+.ap-pop{display:flex;flex-direction:column;gap:10px}
+.ap-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--card,#fff);margin:8px 0}
+.ap-pop .ap-card{margin:0}
+.ap-card .ai{flex:none}
+.od-pop{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}
+.cc-log{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.cc-stop{border-color:var(--red);color:var(--red)}

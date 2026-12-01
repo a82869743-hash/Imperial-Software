@@ -25,7 +25,7 @@ function agDraw() {
   const week = Date.now() - 7 * 864e5;
   const lists = { todo: by(['draft']), next: by(['planned', 'approved']), sent: by(['sent']), stopped: by(['stopped', 'skipped']) };
   const status = !c.on ? '<span class="pill red">Off</span>' : `<span class="pill green">On</span> <span class="pill">${c.mode === 'auto' ? 'Sends by itself' : 'Asks before sending'}</span>`;
-  const tabs = [['wa', 'WhatsApp'], ['todo', `Follow-ups to approve (${lists.todo.length})`], ['next', `Scheduled (${lists.next.length})`], ['sent', 'Sent'], ['stopped', 'Stopped'], ['optout', 'Do not message']];
+  const tabs = [['cc', 'Control Center'], ['wa', 'WhatsApp'], ['todo', `Follow-ups to approve (${lists.todo.length})`], ['next', `Scheduled (${lists.next.length})`], ['sent', 'Sent'], ['stopped', 'Stopped'], ['optout', 'Do not message']];
   box.innerHTML = `
   <div class="card"><h3>${status}<span class="sp"></span>
     <button class="btn sm" onclick="agRun()"><i data-lucide="refresh-cw"></i> Check now</button>
@@ -35,9 +35,10 @@ function agDraw() {
       ${AG.inHours ? '' : ' · <b>outside office hours now</b>: messages wait for the next working morning'}</div></div>
   <div class="grid g4" style="margin-top:16px">${kpi('inbox', lists.todo.length, 'Waiting for your OK')}${kpi('clock', lists.next.length, 'Scheduled')}${kpi('send', lists.sent.filter(t => t.sent > week).length, 'Sent this week')}${kpi('message-circle', ts.filter(t => t.status === 'stopped' && /replied/.test(t.note || '')).length, 'Clients replied')}</div>
   <div class="card" style="margin-top:16px"><div class="tabs">${tabs.map(([k, t]) => `<button class="${agTab === k ? 'on' : ''}" onclick="agTab='${k}';agDraw()">${t}</button>`).join('')}</div>
-    <div id="agList">${agTab === 'wa' ? waShell() : agTab === 'optout' ? agOptout() : agRows(lists[agTab], agTab)}</div></div>`;
+    <div id="agList">${agTab === 'cc' ? '<div id="ccBox">' + emptyBox('bot', 'Loading agents…') + '</div>' : agTab === 'wa' ? waShell() : agTab === 'optout' ? agOptout() : agRows(lists[agTab], agTab)}</div></div>`;
   if (window.lucide) lucide.createIcons();
   if (agTab === 'wa') waLoad();
+  if (agTab === 'cc') ccLoad();
 }
 function agHead(t) {
   const [k, ic] = AG_KIND[t.kind] || [t.kind, 'bot'];

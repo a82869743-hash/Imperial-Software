@@ -38,8 +38,9 @@ module.exports = function mail(ctx) {
   }
   function store(box, m) {
     const [cat, reason] = classify(m);
-    db.prepare('INSERT OR IGNORE INTO mails (id,mailbox,from_addr,from_name,to_addr,subject,preview,body,received,cat,reason,conv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    const r = db.prepare('INSERT OR IGNORE INTO mails (id,mailbox,from_addr,from_name,to_addr,subject,preview,body,received,cat,reason,conv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(m.id, box, m.from_addr, m.from_name, m.to_addr || box, m.subject || '(no subject)', m.preview || '', m.body || '', m.received, cat, reason, m.conv || '');
+    if (r.changes && ctx.onMail) setImmediate(() => ctx.onMail(box, { ...m, cat })); // agents: bank alerts, client POs, remittances
   }
 
   /* ---------- Microsoft Graph ---------- */

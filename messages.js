@@ -1,6 +1,9 @@
 /* Alert and WhatsApp texts in English, Hindi and Gujarati. {name} is filled in from the event. */
 const M = {
   en: {
+    approval_ask: '🔔 {type} needs your OK: {title}\n{sub}\nReply A{code} to approve, or R{code} and a reason to reject.{link}',
+    approval_remind: 'Reminder, still waiting for your OK: {type} {title}. Reply A{code} to approve or R{code} and a reason.{link}',
+    approval_escalate: '{type} {title} has waited {hours} hours for {who}. Reply A{code} to approve or R{code} and a reason.',
     wa_attention: 'WhatsApp needs a reply: {client}: "{text}". Open AI Automation.',
     agent_draft: 'Follow-up ready for {client} ({what}). Check it and approve in Follow-up Agent.',
     agent_reply: '{client} replied on WhatsApp. A reply is drafted in Follow-up Agent.',
@@ -34,6 +37,9 @@ const M = {
     client_einvoice: 'Dear {client}, please find e-invoice {no} dated {date} for {amount}. IRN {irn}. Thank you, {company}'
   },
   hi: {
+    approval_ask: '🔔 {type} के लिए आपकी मंज़ूरी चाहिए: {title}\n{sub}\nमंज़ूर करने के लिए A{code} भेजें, नामंज़ूर करने के लिए R{code} और कारण।{link}',
+    approval_remind: 'याद दिला रहे हैं, आपकी मंज़ूरी बाकी है: {type} {title}। A{code} या R{code} और कारण भेजें।{link}',
+    approval_escalate: '{type} {title} {hours} घंटे से {who} की मंज़ूरी का इंतज़ार कर रहा है। A{code} या R{code} और कारण भेजें।',
     wa_attention: 'WhatsApp पर जवाब चाहिए: {client}: "{text}"। AI Automation खोलें।',
     agent_draft: '{client} के लिए फ़ॉलो-अप तैयार है ({what})। Follow-up Agent में देखकर मंज़ूर करें।',
     agent_reply: '{client} ने WhatsApp पर जवाब दिया। Follow-up Agent में जवाब तैयार है।',
@@ -63,6 +69,9 @@ const M = {
     summary: 'Imperial: कल से {n} अपडेट'
   },
   gu: {
+    approval_ask: '🔔 {type} માટે તમારી મંજૂરી જોઈએ: {title}\n{sub}\nમંજૂર કરવા A{code} મોકલો, નામંજૂર કરવા R{code} અને કારણ.{link}',
+    approval_remind: 'યાદ અપાવીએ છીએ, તમારી મંજૂરી બાકી છે: {type} {title}. A{code} અથવા R{code} અને કારણ મોકલો.{link}',
+    approval_escalate: '{type} {title} {hours} કલાકથી {who} ની મંજૂરીની રાહ જુએ છે. A{code} અથવા R{code} અને કારણ મોકલો.',
     wa_attention: 'WhatsApp પર જવાબ જોઈએ: {client}: "{text}". AI Automation ખોલો.',
     agent_draft: '{client} માટે ફોલો-અપ તૈયાર છે ({what}). Follow-up Agent માં જોઈને મંજૂર કરો.',
     agent_reply: '{client} એ WhatsApp પર જવાબ આપ્યો. Follow-up Agent માં જવાબ તૈયાર છે.',

@@ -140,12 +140,12 @@ module.exports = function messaging(ctx) {
       if (key === 'orders' && isNew) alert({ key: 'order:' + r.id, type: 'order', msg: 'order_new', vars: { id: r.id, client: r.client, qty: r.qty, unit: r.unit, product: prodName(r.productId), value: money(r.qty * r.rate, r.currency) }, to: [...recipients({ module: 'workorders', div: r.div }), ...recipients({ module: 'payments', div: r.div })], link: '/#orders' });
       if (key === 'payments' && o && o.status !== 'Received' && r.status === 'Received') alert({ key: 'paid:' + r.id, type: 'payment', msg: 'payment_received', vars: { order: r.order, client: r.client, amount: money(r.amount, r.currency) }, to: [...recipients({ module: 'workorders', div: r.div }), ...recipients({ module: 'orders', div: r.div })], link: '/#payments' });
       if (key === 'workorders') {
-        if (isNew) alert({ key: 'wo:' + r.id, type: 'approval', msg: 'wo_new', vars: { id: r.id, client: r.client }, to: recipients({ feat: 'approveWO', div: r.div }), urgent: true, link: '/#approvals' });
+        if (isNew && !ctx.approvals) alert({ key: 'wo:' + r.id, type: 'approval', msg: 'wo_new', vars: { id: r.id, client: r.client }, to: recipients({ feat: 'approveWO', div: r.div }), urgent: true, link: '/#approvals' });
         if (r.dispatchedOn && !(o && o.dispatchedOn)) alert({ key: 'disp:' + r.id, type: 'dispatch', msg: 'dispatched', vars: { id: r.id, client: r.client, qty: r.qty, unit: r.unit }, to: [...recipients({ module: 'orders', div: r.div }), ...recipients({ module: 'invoices', div: r.div })], link: '/#workorders/' + r.id });
       }
-      if (key === 'pos' && isNew && r.status === 'Awaiting approval') alert({ key: 'po:' + r.id, type: 'approval', msg: 'po_new', vars: { id: r.id, code: r.code, qty: r.qty, unit: r.unit, by: r.by || '' }, to: recipients({ feat: 'approvePO', div: r.div }), urgent: true, link: '/#approvals' });
-      if (key === 'leaves' && isNew && r.status === 'Pending') alert({ key: 'leave:' + r.id, type: 'approval', msg: 'leave_new', vars: { from: r.from, to: r.to, name: (users().find(u => u.id === r.user) || {}).name || '' }, to: recipients({ feat: 'approveLeave' }), link: '/#approvals' });
-      if (key === 'vendors' && isNew && !r.approved) alert({ key: 'vendor:' + r.id, type: 'approval', msg: 'vendor_new', vars: { name: r.name }, to: recipients({ feat: 'approveVendor' }), link: '/#approvals' });
+      if (key === 'pos' && isNew && r.status === 'Awaiting approval' && !ctx.approvals) alert({ key: 'po:' + r.id, type: 'approval', msg: 'po_new', vars: { id: r.id, code: r.code, qty: r.qty, unit: r.unit, by: r.by || '' }, to: recipients({ feat: 'approvePO', div: r.div }), urgent: true, link: '/#approvals' });
+      if (key === 'leaves' && isNew && r.status === 'Pending' && !ctx.approvals) alert({ key: 'leave:' + r.id, type: 'approval', msg: 'leave_new', vars: { from: r.from, to: r.to, name: (users().find(u => u.id === r.user) || {}).name || '' }, to: recipients({ feat: 'approveLeave' }), link: '/#approvals' });
+      if (key === 'vendors' && isNew && !r.approved && !ctx.approvals) alert({ key: 'vendor:' + r.id, type: 'approval', msg: 'vendor_new', vars: { name: r.name }, to: recipients({ feat: 'approveVendor' }), link: '/#approvals' });
       if (key === 'inventory' && o && o.qty >= o.min && r.qty < r.min) alert({ key: `low:${r.code}:${todayStr()}`, type: 'stock', msg: 'low_stock', vars: { name: r.name, code: r.code, qty: r.qty, unit: r.unit, min: r.min }, to: recipients({ module: 'procurement', div: r.div, key: 'inventory' }), urgent: r.qty <= 0, link: '/#inventory' });
       if (key === 'sampleReqs') sampleEvent(r, o);
     });
@@ -153,7 +153,7 @@ module.exports = function messaging(ctx) {
   function sampleEvent(r, o) {
     const v = { id: r.id, client: r.client, qty: r.qty, unit: r.unit, product: prodName(r.productId), needBy: r.needBy, by: r.by, formula: r.formula || '(lab to choose)' };
     const was = o && o.status;
-    if (!o) alert({ key: 'sr:new:' + r.id, type: 'sample', msg: 'sample_new', vars: v, to: recipients({ feat: 'approveSample', key: 'sampleReqs', div: r.div }), urgent: true, link: '/#sampling' });
+    if (!o && !ctx.approvals) alert({ key: 'sr:new:' + r.id, type: 'sample', msg: 'sample_new', vars: v, to: recipients({ feat: 'approveSample', key: 'sampleReqs', div: r.div }), urgent: true, link: '/#sampling' });
     if (r.status === was) return;
     const asker = byName(r.by);
     if (r.status === 'Approved') {
