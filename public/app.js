@@ -1,6 +1,9 @@
 /* Imperial Group ERP + CRM. Data lives on the server (see server.js); mail/WhatsApp sending is simulated until connected. */
 const PREFS_KEY = 'imperial_prefs';
-const today = () => new Date().toISOString().slice(0, 10);
+// India time (the server and every agent use IST): a UTC date would be yesterday until 5:30 am.
+const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+// The last n months as YYYY-MM, oldest first (safe on the 29th to 31st).
+const lastMonths = n => { const [y, m] = today().split('-').map(Number); return [...Array(n)].map((_, i) => { const k = y * 12 + (m - 1) - (n - 1 - i); return `${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}`; }); };
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const rndToken = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const uid = p => p + '-' + Math.random().toString(36).slice(2, 7).toUpperCase();

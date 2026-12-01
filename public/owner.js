@@ -20,7 +20,7 @@ function ownerNumbers() {
 
 function ownerDash() {
   const n = ownerNumbers(), waiting = approvalsFor().filter(a => a.mine).length;
-  const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5 + i); return d.toISOString().slice(0, 7); });
+  const months = lastMonths(6);
   const vals = months.map(mo => S.orders.filter(inDiv).filter(o => (o.date || '').startsWith(mo)).reduce((a, o) => a + toINR(orderTotal(o), o.currency), 0));
   const max = Math.max(1, ...vals);
   const tile = (key, tone, label, big, sub, extra = '') => `<button class="own-t ${tone}" onclick="ownerList('${key}')"><span class="k">${label}</span><span class="v">${big}</span><span class="s">${sub}</span>${extra}<i data-lucide="chevron-right" class="go"></i></button>`;

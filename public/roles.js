@@ -350,7 +350,7 @@ function accountsDash() {
     <div class="card">${secH('wallet', 'Payment schedule', 'Next payments due')}${ps.filter(p => p.status === 'Pending').sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6).map(p => listRow('wallet', p.due < t ? 'red' : 'amber', `${esc(p.client)} · ${money(p.amount, p.currency)}`, `${p.order} · ${p.label} · due ${p.due}`, '#payments', 'Remind')).join('') || emptyBox('wallet', 'Nothing pending')}</div>
     <div class="card">${secH('receipt', 'Invoice gate', 'Dispatched orders and what is missing')}${dispatchGate(wos)}</div>
     <div class="card">${secH('globe', 'Export orders', 'USD and letters of credit')}${usd.map(o => listRow('globe', 'blue', `${o.id} · ${esc(o.client)}`, `${money(orderTotal(o), 'USD')}${o.lc ? ' · LC ' + esc(o.lc) : ''} · ${esc(o.country || '')}`, '#orders', 'Open')).join('') || emptyBox('globe', 'No export orders')}</div>
-    <div class="card">${secH('line-chart', 'Collections', 'Payments received, last 6 months')}${(() => { const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 5 + i); return d.toISOString().slice(0, 7); }); return areaChart(months.map(m => sum(ps.filter(p => p.status === 'Received' && (p.due || '').startsWith(m)))), months.map(m => new Date(m + '-01').toLocaleDateString('en-GB', { month: 'short' }))); })()}</div>
+    <div class="card">${secH('line-chart', 'Collections', 'Payments received, last 6 months')}${(() => { const months = lastMonths(6); return areaChart(months.map(m => sum(ps.filter(p => p.status === 'Received' && (p.due || '').startsWith(m)))), months.map(m => new Date(m + '-01').toLocaleDateString('en-GB', { month: 'short' }))); })()}</div>
   </div></div>`;
 }
 

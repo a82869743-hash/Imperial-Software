@@ -485,7 +485,7 @@ PAGES.dashboard = () => {
   const pending = pays.filter(p => p.status === 'Pending'), overdue = pending.filter(p => p.due < today());
   const toCollect = pending.reduce((a, p) => a + toINR(p.amount, p.currency), 0), od = overdue.reduce((a, p) => a + toINR(p.amount, p.currency), 0);
   const floor = wos.filter(w => w.approved && w.stage < lastStage(w));
-  const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 5 + i); return d.toISOString().slice(0, 7); });
+  const months = lastMonths(6);
   const coll = months.map(m => pays.filter(p => p.status === 'Received' && (p.due || '').startsWith(m)).reduce((a, p) => a + toINR(p.amount, p.currency), 0));
   const pipe = [['Inquiries', inq.filter(q => q.status !== 'Approved').length, '#inquiries'], ['Quoted', inq.filter(q => q.status === 'Quoted').length, '#inquiries'],
     ['Awaiting payment', orders.filter(o => o.status === 'Awaiting payment').length, '#payments'], ['In production', floor.length, '#workorders'],

@@ -125,6 +125,8 @@ module.exports = function approvals(ctx) {
   /* ---------- Who approves ---------- */
   const approversFor = (kind, div) => {
     const k = K[kind];
+    // Decisions only the owners can take (prices, final salaries, incentives) go to every owner, Daddy and Kaka included.
+    if (k.feat === 'ownerOnly') return owners();
     return (ctx.recipients ? ctx.recipients({ feat: k.feat, div: div || undefined, key: k.key }) : []).filter(u => !u.simple);
   };
   const owners = () => db.prepare("SELECT * FROM users WHERE active = 1 AND role = 'Super Admin'").all();
