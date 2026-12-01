@@ -22,7 +22,7 @@ module.exports = function agents(ctx) {
   const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + (+n || 0)); return x.toISOString().slice(0, 10); };
 
   /* ---------- Control Center settings ---------- */
-  const DEF = { stopAll: false, order: true, payment: true, brief: true, briefTime: '08:30', briefExtra: [], bigOrder: 500000, bigPay: 500000 };
+  const DEF = { stopAll: false, order: true, payment: true, brief: true, production: true, procurement: true, dispatch: true, leads: true, people: true, machines: true, briefTime: '08:30', briefExtra: [], bigOrder: 500000, bigPay: 500000 };
   const cfg = () => { const r = db.prepare("SELECT v FROM meta WHERE k = 'agents'").get(); return { ...DEF, ...(r ? JSON.parse(r.v) : {}) }; };
   const on = name => { const c = cfg(); return !c.stopAll && c[name] !== false; };
   ctx.agentsStopped = () => cfg().stopAll;
@@ -224,6 +224,12 @@ module.exports = function agents(ctx) {
       { id: 'order', name: 'Order agent', what: 'Client PO → draft sales order for confirmation', on: c.order, mode: 'Approval', today: cnt('Order agent') },
       { id: 'payment', name: 'Payments agent', what: 'Money in (WhatsApp, bank mail, SMS, statement) → Accounts confirms', on: c.payment, mode: 'Approval', today: cnt('Payments agent') },
       { id: 'brief', name: 'Owner brief', what: `Gujarati summary at ${c.briefTime} to Daddy and Kaka, big-event notes`, on: c.brief, mode: 'Auto', today: cnt('Owner brief') },
+      { id: 'production', name: 'Production agent', what: 'Stock check on approval, late stages, QC out of spec → hold', on: c.production, mode: 'Auto (Lab clears holds)', today: cnt('Production agent') },
+      { id: 'procurement', name: 'Procurement agent', what: 'Low stock and shortages → PO draft, vendor follow-ups', on: c.procurement, mode: 'Approval', today: cnt('Procurement agent') },
+      { id: 'dispatch', name: 'Dispatch and invoice agent', what: 'Invoice draft for Accounts, documents to the client on dispatch', on: c.dispatch, mode: 'Approval', today: cnt('Dispatch agent') },
+      { id: 'leads', name: 'Lead and inquiry agent', what: 'Scores and assigns new leads, rate requests → inquiry + quotation draft, complaint mails routed', on: c.leads, mode: 'Marketing Head approves quotes', today: cnt('Lead agent') + cnt('Inquiry agent') + cnt('Mail agent') },
+      { id: 'people', name: 'People agent', what: 'HR list at 11:00 (late, no check-out, not in), welcome for new joiners, intern test reminders', on: c.people, mode: 'Auto (HR approves leave)', today: cnt('People agent') },
+      { id: 'machines', name: 'Machine agent', what: 'Service tasks 3 days ahead, missed service to Production Head and owners', on: c.machines, mode: 'Auto', today: cnt('Machine agent') },
       { id: 'approvals', name: 'Approvals', what: 'Popup and WhatsApp to approvers, reminders, escalation', on: true, mode: 'People decide', today: db.prepare("SELECT COUNT(*) n FROM approvals WHERE decided > ? AND status IN ('approved','rejected')").get(day).n }
     ];
     res.json({ cfg: c, canAdmin: canAdmin(req.user), whatsapp: gw.state || 'stopped', groq: !!(ctx.agent && ctx.agent.KEY()), list, pendingApprovals: db.prepare("SELECT COUNT(*) n FROM approvals WHERE status = 'pending'").get().n,
@@ -232,7 +238,7 @@ module.exports = function agents(ctx) {
   app.post('/api/agents/config', auth, (req, res) => {
     if (!canAdmin(req.user)) return res.status(403).json({ error: 'Only the main login or the Marketing Head can change the agents' });
     const b = req.body || {}, c = cfg(), n = { ...c };
-    ['stopAll', 'order', 'payment', 'brief'].forEach(k => { if (b[k] !== undefined) n[k] = !!b[k]; });
+    ['stopAll', 'order', 'payment', 'brief', 'production', 'procurement', 'dispatch', 'leads', 'people', 'machines'].forEach(k => { if (b[k] !== undefined) n[k] = !!b[k]; });
     if (b.briefTime !== undefined) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.briefTime)) return res.status(400).json({ error: 'Time like 08:30' }); n.briefTime = b.briefTime; }
     if (Array.isArray(b.briefExtra)) n.briefExtra = b.briefExtra.map(x => String(x).replace(/[^\d+]/g, '')).filter(x => last10(x).length === 10).slice(0, 5);
     ['bigOrder', 'bigPay'].forEach(k => { if (b[k] !== undefined && +b[k] >= 0) n[k] = Math.round(+b[k]); });

@@ -1,6 +1,9 @@
 /* Alert and WhatsApp texts in English, Hindi and Gujarati. {name} is filled in from the event. */
 const M = {
   en: {
+    lead_assigned: 'New {score} lead for you: {company} ({source}): {need}. First message goes out by itself in office hours; call them if hot. ({id})',
+    rfq_not_ours: 'Rate request {id} from {company} for {asked}: not in our product list. Reply or send an introduction.',
+    mail_complaint: 'Complaint by mail from {client}: "{subject}". Please call them today.',
     approval_ask: '🔔 {type} needs your OK: {title}\n{sub}\nReply A{code} to approve, or R{code} and a reason to reject.{link}',
     approval_remind: 'Reminder, still waiting for your OK: {type} {title}. Reply A{code} to approve or R{code} and a reason.{link}',
     approval_escalate: '{type} {title} has waited {hours} hours for {who}. Reply A{code} to approve or R{code} and a reason.',
@@ -37,6 +40,9 @@ const M = {
     client_einvoice: 'Dear {client}, please find e-invoice {no} dated {date} for {amount}. IRN {irn}. Thank you, {company}'
   },
   hi: {
+    lead_assigned: 'आपके लिए नया {score} लीड: {company} ({source}): {need}। पहला संदेश अपने आप जाएगा; हॉट हो तो फ़ोन करें। ({id})',
+    rfq_not_ours: '{company} से रेट पूछताछ {id} ({asked}): हमारी सूची में नहीं। जवाब या परिचय भेजें।',
+    mail_complaint: '{client} की मेल से शिकायत: "{subject}"। आज ही फ़ोन करें।',
     approval_ask: '🔔 {type} के लिए आपकी मंज़ूरी चाहिए: {title}\n{sub}\nमंज़ूर करने के लिए A{code} भेजें, नामंज़ूर करने के लिए R{code} और कारण।{link}',
     approval_remind: 'याद दिला रहे हैं, आपकी मंज़ूरी बाकी है: {type} {title}। A{code} या R{code} और कारण भेजें।{link}',
     approval_escalate: '{type} {title} {hours} घंटे से {who} की मंज़ूरी का इंतज़ार कर रहा है। A{code} या R{code} और कारण भेजें।',
@@ -69,6 +75,9 @@ const M = {
     summary: 'Imperial: कल से {n} अपडेट'
   },
   gu: {
+    lead_assigned: 'તમારા માટે નવી {score} લીડ: {company} ({source}): {need}. પહેલો મેસેજ જાતે જશે; હોટ હોય તો ફોન કરો. ({id})',
+    rfq_not_ours: '{company} તરફથી ભાવ પૂછપરછ {id} ({asked}): અમારી યાદીમાં નથી. જવાબ અથવા પરિચય મોકલો.',
+    mail_complaint: '{client} તરફથી મેઇલમાં ફરિયાદ: "{subject}". આજે જ ફોન કરો.',
     approval_ask: '🔔 {type} માટે તમારી મંજૂરી જોઈએ: {title}\n{sub}\nમંજૂર કરવા A{code} મોકલો, નામંજૂર કરવા R{code} અને કારણ.{link}',
     approval_remind: 'યાદ અપાવીએ છીએ, તમારી મંજૂરી બાકી છે: {type} {title}. A{code} અથવા R{code} અને કારણ મોકલો.{link}',
     approval_escalate: '{type} {title} {hours} કલાકથી {who} ની મંજૂરીની રાહ જુએ છે. A{code} અથવા R{code} અને કારણ મોકલો.',

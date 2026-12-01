@@ -90,7 +90,7 @@ function viewOnly(role) {
   return (r ? JSON.parse(r.value)[role] : null) || [];
 }
 // Team template features until the main login has saved its own (roleFeats).
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining', 'agent', 'approveQuote', 'approveOrder'], Accounts: ['salary', 'export', 'confirmReceipt'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining', 'agent', 'approveQuote', 'approveOrder'], Accounts: ['salary', 'export', 'confirmReceipt', 'checkInvoice'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const parseList = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const userPages = u => u.role === 'Super Admin' ? ['*'] : (u.mods && parseList(u.mods)) || rolePages(u.role);
 // Features (approvals, salaries, ...): the login's own list, else its team template's.
@@ -518,6 +518,9 @@ require('./wabot')(MSG_CTX);
 require('./campaigns')(MSG_CTX);
 require('./approvals')(MSG_CTX);
 require('./agents')(MSG_CTX);
+require('./factory')(MSG_CTX);
+require('./sales')(MSG_CTX);
+require('./people-agents')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 server.requestTimeout = 60 * 60e3; // big training videos on slow lines

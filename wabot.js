@@ -85,6 +85,8 @@ module.exports = function bot(ctx) {
     const client = (getKV('clients', []) || []).find(m);
     const lead = (getKV('leads', []) || []).find(m), sample = (getKV('sampleReqs', []) || []).find(m);
     if (client) return { audience: 'customer', client, lead, sample };
+    const vendor = (getKV('vendors', []) || []).find(m);
+    if (vendor) return { audience: 'vendor', vendor };
     const before = db.prepare("SELECT 1 FROM wa_inbox WHERE phone = ? AND at > ? AND dir = 'in' AND (COALESCE(auto_reply,'') != '' OR category IN ('lead','new_lead','customer')) AND id IS NOT NULL LIMIT 1").get(p, Date.now() - 90 * 864e5);
     if (lead || sample || before) return { audience: 'lead', lead, sample, before: !!before };
     if (KEYWORDS.test(text)) return { audience: 'new_lead' };
@@ -215,6 +217,14 @@ Reply ONLY with JSON: {"reply": "...", "intent": one of ${JSON.stringify(INTENTS
     const base = { phone: p, name: b.name, text, id: firstId, dir: 'in', client: clientName, div: (w.client || w.lead || w.sample || {}).div || '', category: w.audience };
     // Follow-ups stop when a client writes; STOP = do not message.
     const stop = A().clientWrote ? A().clientWrote(p, text) : '';
+    // Vendors: never the customer bot. Their message goes to purchase and onto the open PO.
+    if (w.audience === 'vendor') {
+      const pos = getKV('pos', []) || [], po = pos.filter(x => x && x.vendor === w.vendor.id && x.status === 'Ordered').pop();
+      if (po) { po.vendorReplies = [...(po.vendorReplies || []), { at: new Date().toISOString(), text: text.slice(0, 500) }].slice(-10); const dm = text.match(/\b(\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?|today|tomorrow|kal|aaj)\b/i); if (dm && !po.vendorDate) po.vendorDate = dm[1]; putKV('pos', pos, 'whatsapp'); }
+      const id = save({ ...base, client: w.vendor.name, category: 'vendor', status: 'needs_attention', action: 'vendor_message' });
+      if (ctx.recipients && ctx.addNotifs) ctx.addNotifs(ctx.recipients({ module: 'procurement', div: po && po.div, key: 'pos' }).map(u => ({ to: u.id, text: `Vendor ${w.vendor.name} on WhatsApp${po ? ' about ' + po.id : ''}: "${text.slice(0, 120)}"`, link: '/#agent' })));
+      return id;
+    }
     // 2. A person is chatting
     if (humanActive(p)) return save({ ...base, status: 'needs_attention', action: 'human_chatting' });
     // 3. Admin switches
@@ -247,6 +257,7 @@ Reply ONLY with JSON: {"reply": "...", "intent": one of ${JSON.stringify(INTENTS
     // Agents: payments told on WhatsApp, orders placed on WhatsApp, complaints to the owners.
     if (w.audience === 'customer' || w.audience === 'lead') {
       if (ctx.payments && (action === 'payment_update' || /\b(paid|payment (done|made|sent|transferred)|transferred|utr|neft|rtgs|imps|bhej diya|kar diya|jama)\b/i.test(text))) ctx.payments.ingest({ source: 'Client WhatsApp', text, phone: p, client: clientName });
+      if (ctx.sales && action === 'new_inquiry') ctx.sales.rfqIngest({ source: 'WhatsApp', text, phone: p, client: clientName, from_name: b.name }).catch(e => console.error('inquiry agent', e));
       if (ctx.orderAgent && (action === 'new_inquiry' || intent === 'order_query')) ctx.orderAgent.ingest({ source: 'WhatsApp', text, phone: p, from_name: clientName || b.name, ref: 'wa:' + id }).catch(e => console.error('order agent', e));
       if (intent === 'complaint' && ctx.ownerAlert) ctx.ownerAlert(`⚠ ફરિયાદ ${clientName || b.name || '+' + p}: "${text.slice(0, 160)}"`, 'complaint:' + id);
     }

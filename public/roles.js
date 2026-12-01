@@ -25,6 +25,10 @@ function migrateRoles() {
     Object.entries(DEFAULT_FEATS).forEach(([r, f]) => { const cur = S.roleFeats[r]; S.roleFeats[r] = cur ? [...new Set([...cur, ...f.filter(x => ['recipes', 'codes', 'export', 'approveSample'].includes(x))])] : f; });
     S.settings.mig3 = 1; changed = true;
   }
+  if (S.settings && !S.settings.mig11) { // invoices drafted by the dispatch agent
+    const cur = S.roleFeats.Accounts || DEFAULT_FEATS.Accounts || []; if (!cur.includes('checkInvoice')) S.roleFeats.Accounts = [...cur, 'checkInvoice'];
+    S.settings.mig11 = 1; changed = true;
+  }
   if (S.settings && !S.settings.mig10) { // approvals for quotations, orders and money received
     [['Marketing Head', 'approveQuote'], ['Marketing Head', 'approveOrder'], ['Accounts', 'confirmReceipt']].forEach(([r, f]) => { const cur = S.roleFeats[r] || DEFAULT_FEATS[r] || []; if (!cur.includes(f)) S.roleFeats[r] = [...cur, f]; });
     S.settings.mig10 = 1; changed = true;

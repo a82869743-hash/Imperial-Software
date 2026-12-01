@@ -26,17 +26,22 @@ async function apPoll() {
   if (before !== JSON.stringify(apList.map(a => a.id)) && ['approvals', 'dashboard', ''].includes((location.hash.slice(1) || '').split('/')[0])) rerender();
   apFirst = false;
 }
+// A floating card in the corner: it stays until handled or put off, and never blocks the page.
 function apShow() {
-  if (!apQueue.length || $('#modal').innerHTML) return; // another window is open: wait
-  const list = apQueue.splice(0, 6);
-  modal(`<i data-lucide="stamp"></i> ${list.length === 1 ? 'Needs your OK' : list.length + ' approvals need your OK'}`, `<div class="ap-pop">${list.map(apCard).join('')}</div>
-    <p class="muted small" style="margin:10px 0 0">These also came to you on WhatsApp: reply A and the number to approve, R and the number with a reason to reject.</p>`,
-    `<a class="btn" href="#approvals" onclick="closeModal()">All approvals</a><button class="btn" onclick="closeModal();setTimeout(apShow,300)">Later</button>`);
+  if (!apQueue.length) return;
+  let box = document.getElementById('apFloat');
+  if (!box) { box = document.createElement('div'); box.id = 'apFloat'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Approvals waiting for you'); document.body.appendChild(box); }
+  const shown = [...box.querySelectorAll('.ap-card')].map(c => +c.id.slice(3));
+  const list = [...shown.map(id => apList.find(a => a.id === id)).filter(Boolean), ...apQueue.splice(0)].filter((a, i, l) => l.findIndex(x => x.id === a.id) === i).slice(0, 5);
+  if (!list.length) { box.remove(); return; }
+  box.innerHTML = `<div class="apf-h"><i data-lucide="stamp"></i> <b>${list.length === 1 ? 'Needs your OK' : list.length + ' approvals need your OK'}</b><span class="sp"></span><button class="btn sm" onclick="apHide()" aria-label="Later">Later</button></div>
+    <div class="ap-pop">${list.map(apCard).join('')}</div><div class="muted small apf-f">Also on your WhatsApp: reply A and the number to approve, R and the number with a reason to reject. <a href="#approvals">All approvals</a></div>`;
   if (window.lucide) lucide.createIcons();
 }
+function apHide() { const b = document.getElementById('apFloat'); if (b) b.remove(); setTimeout(() => { const pend = apList.filter(a => !isMain() || a.escalated || !a.hasApprover); if (pend.length) { apQueue.push(...pend); apShow(); } }, 15 * 60e3); }
 const apCard = a => { const [ic, tone] = AP_IC[a.kind] || ['stamp', 'grey']; return `<div class="ap-card" id="apc${a.id}"><div class="row" style="gap:8px;align-items:flex-start"><span class="ai ${tone}"><i data-lucide="${ic}"></i></span>
   <div style="flex:1;min-width:0"><div class="row" style="gap:6px;flex-wrap:wrap"><b>${esc(a.title)}</b><span class="pill grey">${esc(a.label)}</span><span class="pill">#${a.id}</span></div><div class="muted small" style="margin-top:2px">${esc(a.sub)}</div></div></div>
-  <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm p" onclick="apDo(${a.id},'approve')">Approve</button><button class="btn sm" onclick="apRejectBox(${a.id})">Reject</button><a class="btn sm" href="#${esc(a.link)}" onclick="closeModal()">Open</a></div><div id="apr${a.id}"></div></div>`; };
+  <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn sm p" onclick="apDo(${a.id},'approve')">Approve</button><button class="btn sm" onclick="apRejectBox(${a.id})">Reject</button><a class="btn sm" href="#${esc(a.link)}" onclick="if(document.querySelector('#modal .ap-pop'))closeModal()">Open</a></div><div id="apr${a.id}"></div></div>`; };
 function apRejectBox(id) { $('#apr' + id).innerHTML = `<div class="row" style="gap:6px;margin-top:6px"><input id="aprw${id}" placeholder="Reason (the person who raised it will see it)" style="flex:1"><button class="btn sm" onclick="apDo(${id},'reject')">Reject</button></div>`; $('#aprw' + id).focus(); }
 async function apDo(id, act) {
   const body = act === 'reject' ? { reason: val('aprw' + id) } : {};
@@ -46,9 +51,10 @@ async function apDo(id, act) {
     toast(act === 'approve' ? 'Approved' : 'Rejected');
     const c = $('#apc' + id); if (c) c.remove();
     apList = apList.filter(a => a.id !== id);
-    if (!document.querySelector('.ap-pop .ap-card') && $('#modal').innerHTML && document.querySelector('.ap-pop')) closeModal();
+    if ($('#modal .ap-pop') && !$('#modal .ap-card')) closeModal();
+    const fl = document.getElementById('apFloat'); if (fl && !fl.querySelector('.ap-card')) fl.remove(); else if (fl) apShow();
     if (typeof poll === 'function') await poll();
-    rerender(); setTimeout(apShow, 400);
+    rerender();
   } catch (e) { toast(e.message); }
 }
 function apOpen(id) { const a = apList.find(x => x.id === id); if (!a) return toast('Not waiting for you any more'); modal(`<i data-lucide="stamp"></i> ${esc(a.label)}`, `<div class="ap-pop">${apCard(a)}</div>`); if (window.lucide) lucide.createIcons(); }
@@ -151,7 +157,7 @@ async function payStatement(inp) {
 async function ccLoad() {
   const box = $('#ccBox'); if (!box) return;
   let d, lg = []; try { d = await api('/api/agents'); if (d.canAdmin) lg = await api('/api/agents/log'); } catch (e) { box.innerHTML = `<div class="alert err">${esc(e.message)}</div>`; return; }
-  const c = d.cfg, A = d.canAdmin, sw = (k, onv) => A && ['order', 'payment', 'brief'].includes(k) ? `<button class="btn sm" onclick="ccSet({${k}:${!onv}})">${onv ? 'Switch off' : 'Switch on'}</button>` : '';
+  const c = d.cfg, A = d.canAdmin, sw = (k, onv) => A && ['order', 'payment', 'brief', 'production', 'procurement', 'dispatch', 'leads', 'people', 'machines'].includes(k) ? `<button class="btn sm" onclick="ccSet({${k}:${!onv}})">${onv ? 'Switch off' : 'Switch on'}</button>` : '';
   box.innerHTML = `${c.stopAll ? `<div class="alert err" style="margin:6px 0 12px"><b>Emergency stop is on.</b> No agent sends or replies. Approvals still reach people.${A ? ' <button class="btn sm p" onclick="ccSet({stopAll:false})">Start the agents again</button>' : ''}</div>` : ''}
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px"><span class="small">WhatsApp: <b>${esc(d.whatsapp)}</b> · Groq: <b>${d.groq ? 'connected' : 'not set'}</b> · approvals waiting: <b>${d.pendingApprovals}</b></span><span class="sp"></span>
       ${A && !c.stopAll ? `<button class="btn sm cc-stop" onclick="ccStop()"><i data-lucide="octagon-x"></i> Emergency stop</button>` : ''}</div>

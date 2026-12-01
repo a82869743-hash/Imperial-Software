@@ -128,7 +128,7 @@ module.exports = function agent(ctx) {
         live: () => { const x = (getKV('sampleReqs', []) || []).find(y => y && y.id === r.id); return x && x.status === 'Sent'; } });
     });
     if (c.kinds.dispatch.on) (getKV('workorders', []) || []).forEach(w => {
-      if (!w || !w.dispatchedOn || w.dispatchedOn < addDay(today, -2)) return;
+      if (!w || !w.dispatchedOn || w.docsSent || w.dispatchedOn < addDay(today, -2)) return; // the dispatch agent already sent the documents
       const v = (getKV('invoices', []) || []).find(x => x && (x.wo === w.id || x.order === w.order)) || {};
       out.push({ pid: w.productId, kind: 'dispatch', ref: w.id, base: w.dispatchedOn, div: w.div, client: w.client,
         facts: { order: w.order, product: prodName(w.productId), qty: w.qty + ' ' + w.unit, dispatched_on: w.dispatchedOn, invoice: v.id || '', vehicle: v.vehicle || '', eway_bill: v.eway || '', transport: w.transport || '' },

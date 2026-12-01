@@ -149,6 +149,20 @@ the link is saved in `/data/wa-auth` and reconnects after restarts. The server n
 - **Owner brief**: Gujarati WhatsApp at 8:30 to the owner logins (Daddy, Kaka) with a WhatsApp number on their login.
 - **Control Center**: AI Automation → Control Center: switches, emergency stop, brief settings, activity log.
 
+### Agents (phases 2–4)
+- **Production agent**: stock check when a work order is approved (shortages only to people who may see recipes),
+  late stage / late order nudges, QC hold when a reading is outside the product's QC specs (Products → QC specs).
+- **Procurement agent**: low stock and shortages → PO draft from the best approved vendor (Production Head approves),
+  vendor asked for the dispatch date after 2 days, reminded when late; vendor WhatsApp replies go onto the PO.
+- **Dispatch and invoice agent**: invoice draft when the invoice gate is clear → Accounts checks (`checkInvoice`) →
+  numbered invoice; on dispatch the invoice and COA go to the client; e-way bill reminder over ₹50,000.
+- **Lead and inquiry agent**: scores new leads hot/warm/cold and assigns them in turn to sales executives; RFQ mails and
+  WhatsApp rate requests with a quantity become inquiries with a quotation draft for the Marketing Head; complaint
+  mails go to the Marketing Head and the owners.
+- **People agent**: HR list at 11:00 (late, no check-out, not checked in), welcome for new joiners, Monday test
+  reminders for interns. **Machine agent**: service tasks 3 days ahead, missed services escalated.
+- Each one can be switched off in AI Automation → Control Center; the emergency stop stops all of them.
+
 ### Phone app and notifications
 The CRM can be installed from the browser (Android: menu → Install app; iPhone: Share → Add to Home Screen).
 Each person turns on phone notifications in **My account**. HTTPS is required, which the Docker setup provides.

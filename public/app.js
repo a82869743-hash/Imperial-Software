@@ -384,7 +384,7 @@ const FEATURES = [
   ['codes', 'See internal product codes', 'products'],
   ['export', 'Export to Excel', 'clients']
 ];
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'approveQuote', 'approveOrder'], Accounts: ['salary', 'export', 'confirmReceipt'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'approveQuote', 'approveOrder'], Accounts: ['salary', 'export', 'confirmReceipt', 'checkInvoice'], HR: ['approveLeave', 'salary'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const tplFeats = role => (S.roleFeats || {})[role] ?? DEFAULT_FEATS[role] ?? [];
 const pagesOf = u => u.role === 'Super Admin' ? ['*'] : u.mods || S.roles[u.role] || [];
 const featsOf = u => u.role === 'Super Admin' ? ['*'] : u.feats || tplFeats(u.role);

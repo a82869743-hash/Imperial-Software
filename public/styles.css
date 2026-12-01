@@ -800,3 +800,7 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 .od-pop{display:flex;gap:8px;align-items:flex-start;margin-bottom:10px}
 .cc-log{max-height:380px;overflow:auto;display:flex;flex-direction:column;gap:8px}
 .cc-stop{border-color:var(--red);color:var(--red)}
+#apFloat{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100vw - 32px));max-height:min(70vh,560px);overflow:auto;z-index:60;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 50px rgba(15,23,42,.22);padding:12px 14px}
+#apFloat .apf-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#apFloat .apf-f{margin-top:8px}
+#apFloat .ap-pop{gap:8px}

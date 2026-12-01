@@ -496,3 +496,20 @@ sales executives' campaigns; vendor WhatsApp allowed; approvals as a dashboard p
 - Test: `ph1.js` style end to end (sample approved by WhatsApp reply, quotation popup → PDF mail, WhatsApp PO →
   confirmed by WhatsApp → payment plan, UTR on WhatsApp → Accounts confirms → thank-you, SMS, statement, screenshot,
   overdue warning, campaign approval, owner brief, emergency stop).
+
+## 15. Phases 2–4 agents (Dec 2026)
+
+- `factory.js`: production (material check from formulations on the server → `material_checks`, `GET /api/wo/:id/material`
+  for recipe viewers only; stage/expected-date nudges; QC hold from `products[].specs` → `workorders[].qcHold`),
+  procurement (vendor choice by rate and late deliveries, PO drafts up to max stock, vendor chase, late delivery),
+  dispatch (invoice draft `workorders[].invDraft` when the gate is clear, approval kind `invoice` → `issueInvoice`
+  with the same numbering as the app; documents to the client on dispatch; e-way reminder).
+- `sales.js`: lead scoring (Groq, rules fallback) and round-robin assignment (`meta rr-leads:<group>`), RFQ → inquiry +
+  quotation draft (`quoteText`), complaint mail routing. Wraps `ctx.onMail`.
+- `people-agents.js`: HR attendance list, new joiner welcome, intern test reminders, machine service tasks and
+  escalation (`tasks` with `by: 'Machine agent'`).
+- `wabot.js`: vendors (by phone) never get the customer bot; their message is noted on the open PO.
+- `public/factory2.js`: QC specs editor, QC hold banner and clearing, material check banner, invoice-draft banner,
+  lead score badges. Approvals popup is now a floating card (`#apFloat`) that does not block the page.
+- `mail.js`: `/api/mail/sim` (test mode, main login) to inject a mail.
+- Tests: `ph1.js`, `ph2.js`, `ph34.js` (scratchpad), plus the full flow and the all-logins sweep.

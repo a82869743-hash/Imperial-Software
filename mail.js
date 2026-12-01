@@ -131,6 +131,13 @@ module.exports = function mail(ctx) {
     catch (e) { db.prepare("UPDATE mail_outbox SET status = 'failed', error = ? WHERE id = ?").run(e.message, id); res.status(502).json({ error: 'Outlook did not accept the mail: ' + e.message }); }
   });
   // Test mode: sample mails to see the Work / Other filter working.
+  // Test mode only: one mail as if it arrived (to try the agents).
+  app.post('/api/mail/sim', auth, (req, res) => {
+    if (LIVE || req.user.role !== 'Super Admin') return res.sendStatus(403);
+    const b = req.body || {}, box = String(b.box || (boxes()[0] || {}).address || 'sales@example.com');
+    store(box, { id: 'sim-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), from_addr: String(b.from_addr || ''), from_name: String(b.from_name || ''), subject: String(b.subject || ''), preview: String(b.body || '').slice(0, 200), body: String(b.body || ''), received: new Date().toISOString() });
+    res.json({ ok: true });
+  });
   app.post('/api/mail/demo', auth, (req, res) => {
     if (req.user.role !== 'Super Admin') return res.status(403).json({ error: 'Super Admin only' });
     if (LIVE) return res.status(400).json({ error: 'Outlook is connected; sample mails are only for test mode' });
