@@ -19,7 +19,7 @@ const errBox = (id, e) => fillBox(id, `<div class="alert err">${esc(e.message)}<
 
 /* ---------- Owner Reports ---------- */
 let rpMonth = '';
-PAGES.reports = asyncPage('rpBox', rpLoad);
+PAGES.reports = asyncPage('rpBox', () => rpLoad());
 async function rpLoad() {
   if (!rpMonth) rpMonth = today().slice(0, 7);
   let p, c, h; try { [p, c, h] = await Promise.all([api('/api/reports/profit?month=' + rpMonth), api('/api/reports/cashflow'), api('/api/clients/health')]); } catch (e) { return errBox('rpBox', e); }
@@ -72,7 +72,7 @@ async function amSave(n) {
 }
 
 /* ---------- Production plan ---------- */
-PAGES.planning = asyncPage('plBox', plLoad);
+PAGES.planning = asyncPage('plBox', () => plLoad());
 async function plLoad() {
   let d; try { d = await api('/api/planning'); } catch (e) { return errBox('plBox', e); }
   const rows = (d.current || {}).rows || [], show = (list, title) => `<div class="card" style="margin-top:16px"><h3>${title}</h3>${list.length ? `<div class="tw"><table class="tbl"><tr><th>Day</th><th>Reactor</th><th>Work order</th><th>Product</th><th class="num">Quantity</th><th>Materials</th><th>Use lots first</th></tr>
@@ -84,7 +84,7 @@ async function plLoad() {
 async function plMake() { try { const r = await api('/api/planning', {}); toast(r.id ? 'Plan sent for approval' : 'Nothing to plan'); plLoad(); } catch (e) { toast(e.message); } }
 
 /* ---------- Dispatch & shipments ---------- */
-PAGES.shipping = asyncPage('shBox', shLoad);
+PAGES.shipping = asyncPage('shBox', () => shLoad());
 let SH = null;
 async function shLoad() {
   try { SH = await api('/api/shipping'); } catch (e) { return errBox('shBox', e); }
@@ -112,7 +112,7 @@ function shTrack(id) {
 async function shTrackSave(id) { try { await api('/api/shipping/track', { order: id, stage: val('stS'), mode: val('stM'), carrier: val('stC'), number: val('stN'), eta: val('stE'), note: val('stX') }); closeModal(); toast('Updated. The client is told.'); shLoad(); } catch (e) { toast(e.message); } }
 
 /* ---------- Vendor bills ---------- */
-PAGES.bills = asyncPage('blBox', blLoad);
+PAGES.bills = asyncPage('blBox', () => blLoad());
 async function blLoad() {
   let l; try { l = await api('/api/bills'); } catch (e) { return errBox('blBox', e); }
   const tone = { Matched: 'green', Accepted: 'green', Paid: 'grey', Mismatch: 'red', Disputed: 'amber' };
@@ -129,21 +129,21 @@ async function blPaid(id) { try { await api(`/api/bills/${id}/paid`, {}); blLoad
 
 /* ---------- Payroll ---------- */
 let pyMonth = '';
-PAGES.payroll = asyncPage('pyBox', pyLoad);
+PAGES.payroll = asyncPage('pyBox', () => pyLoad());
 async function pyLoad() {
   let d; try { d = await api('/api/payroll' + (pyMonth ? '?month=' + pyMonth : '')); } catch (e) { return errBox('pyBox', e); }
   pyMonth = d.month; const sh = d.sheet, rows = sh ? sh.rows : d.preview;
   fillBox('pyBox', `<div class="toolbar"><input type="month" value="${d.month}" onchange="pyMonth=this.value;pyLoad()"><span class="pill ${sh ? (sh.status === 'Final' ? 'green' : 'amber') : 'grey'}">${sh ? esc(sh.status) : 'not drafted'}</span>${sh && sh.hr_by ? `<span class="muted small">HR: ${esc(sh.hr_by)}</span>` : ''}${sh && sh.owner_by ? `<span class="muted small">Owners: ${esc(sh.owner_by)}</span>` : ''}<span class="sp"></span>
     ${sh ? `<a class="btn" href="/api/payroll/${d.month}.csv"><i data-lucide="download"></i> Excel (CSV)</a>` : ''}${!sh || sh.status !== 'Final' ? `<button class="btn p" onclick="pyMake()">${sh ? 'Make again' : 'Make draft'}</button>` : ''}</div>
-    <div class="tw" style="margin-top:12px"><table class="tbl"><tr><th>Name</th><th class="num">Salary</th><th class="num">Present / days</th><th class="num">Leave</th><th class="num">Absent</th><th class="num">Late</th><th class="num">OT hrs</th><th class="num">Cut</th><th class="num">OT pay</th><th class="num">Net</th></tr>
-    ${rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.role)}</div></td><td class="num">${inr6(r.salary)}</td><td class="num">${r.present}/${r.workdays}</td><td class="num">${r.leave}</td><td class="num">${r.absent}</td><td class="num">${r.late}${r.lateDays ? ` (−${r.lateDays} d)` : ''}</td><td class="num">${r.otHours}</td><td class="num">${r.cut ? '−' + inr6(r.cut) : ''}</td><td class="num">${r.ot ? '+' + inr6(r.ot) : ''}</td><td class="num"><b>${inr6(r.net)}</b></td></tr>`).join('')}
-    <tr><td><b>Total</b></td><td class="num">${inr6(rows.reduce((a, r) => a + r.salary, 0))}</td><td colspan="7"></td><td class="num"><b>${inr6(rows.reduce((a, r) => a + r.net, 0))}</b></td></tr></table></div>
+    <div class="tw" style="margin-top:12px"><table class="tbl"><tr><th>Name</th><th class="num">Salary</th><th class="num">Present / days</th><th class="num">Leave</th><th class="num">Absent</th><th class="num">Late</th><th class="num">OT hrs</th><th class="num">Cut</th><th class="num">OT pay</th><th class="num">Incentive</th><th class="num">Net</th></tr>
+    ${rows.map(r => `<tr><td><b>${esc(r.name)}</b><div class="muted small">${esc(r.role)}</div></td><td class="num">${inr6(r.salary)}</td><td class="num">${r.present}/${r.workdays}</td><td class="num">${r.leave}</td><td class="num">${r.absent}</td><td class="num">${r.late}${r.lateDays ? ` (−${r.lateDays} d)` : ''}</td><td class="num">${r.otHours}</td><td class="num">${r.cut ? '−' + inr6(r.cut) : ''}</td><td class="num">${r.ot ? '+' + inr6(r.ot) : ''}</td><td class="num">${r.incentive ? '+' + inr6(r.incentive) : ''}</td><td class="num"><b>${inr6(r.net)}</b></td></tr>`).join('')}
+    <tr><td><b>Total</b></td><td class="num">${inr6(rows.reduce((a, r) => a + r.salary, 0))}</td><td colspan="8"></td><td class="num"><b>${inr6(rows.reduce((a, r) => a + r.net, 0))}</b></td></tr></table></div>
     <p class="muted small">Rules: salary ÷ working days per day; every 3 late marks (15+ minutes) = half a day; approved leave is paid; overtime after the first 30 minutes at 1.5 times. HR approves, then the owners.</p>`);
 }
 async function pyMake() { try { await api('/api/payroll', { month: pyMonth }); toast('Draft made. HR approves it in Approvals.'); pyLoad(); } catch (e) { toast(e.message); } }
 
 /* ---------- Hiring ---------- */
-PAGES.hiring = asyncPage('hrBox', hrLoad);
+PAGES.hiring = asyncPage('hrBox', () => hrLoad());
 let HR6 = null;
 async function hrLoad() {
   try { HR6 = await api('/api/hiring'); } catch (e) { return errBox('hrBox', e); }

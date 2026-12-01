@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Your Orders</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--ink:#14213d;--muted:#64748b;--line:#e5e9f2;--blue:#1d4ed8;--green:#15803d;--red:#b91c1c;--amber:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#171e2d;--ink:#e8edf7;--muted:#97a3b8;--line:#273247;--blue:#7aa2ff;--green:#4ade80;--red:#f87171;--amber:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:0 0 10px}
+.muted{color:var(--muted)}.small{font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{flex:1}.pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+.ok{color:var(--green)}.late{color:var(--red)}.item{padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}
+a{color:var(--blue)}button,select,input{font:inherit;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.p{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.err{padding:30px;text-align:center}
+</style>
+</head>
+<body><main id="app"><p class="muted">Loading…</p></main>
+<script>
+const T = location.pathname.split('/').pop(), $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let D = null;
+async function load() {
+  const r = await fetch('/api/portal/' + encodeURIComponent(T)); const j = await r.json().catch(() => ({}));
+  if (!r.ok) { $('#app').innerHTML = `<div class="card err"><h1>Link not valid</h1><p class="muted">${esc(j.error || 'Please ask us for a new link.')}</p></div>`; return; }
+  D = j; draw();
+}
+function draw() {
+  const d = D;
+  $('#app').innerHTML = `<div class="row"><div><h1>${esc(d.client)}</h1><div class="muted small">Your orders with ${esc(d.company)}</div></div></div>
+  ${d.due.length ? `<div class="card"><h2>Payments due</h2>${d.due.map(p => `<div class="item row"><div class="sp"><b>${esc(p.order)}</b> <span class="muted small">${esc(p.label || '')}</span></div><b>${esc(p.amount)}</b><span class="small ${p.late ? 'late' : 'muted'}">due ${esc(p.due)}${p.late ? ' (overdue)' : ''}</span></div>`).join('')}</div>` : ''}
+  <div class="card"><h2>Orders</h2>${d.orders.map(o => `<div class="item"><div class="row"><b>${esc(o.id)}</b><span class="muted small">${esc(o.date)}${o.poNo ? ' · your PO ' + esc(o.poNo) : ''}</span><span class="sp"></span><span class="pill">${esc(o.status)}</span></div>
+    <div>${esc(o.product)} · ${o.qty} ${esc(o.unit)} · ${esc(o.value)}</div>
+    ${o.batches.map(b => `<div class="small">${esc(b.id)}: ${b.dispatched ? '<span class="ok">dispatched ' + esc(b.dispatched) + '</span>' : esc(b.stage) + (b.expected ? ' · expected ' + esc(b.expected) : '')}${b.track ? ` · <a href="${esc(b.track)}" target="_blank" rel="noopener">track</a>` : ''}${b.coa ? ` · <a href="${esc(b.coa)}" target="_blank" rel="noopener">test certificate (COA)</a>` : ''}</div>`).join('')}
+    ${o.ship ? `<div class="small">Shipment: <b>${esc(o.ship.stage)}</b>${o.ship.number ? ' · ' + esc(o.ship.number) : ''}${o.ship.carrier ? ' · ' + esc(o.ship.carrier) : ''}${o.ship.eta ? ' · ETA ' + esc(o.ship.eta) : ''}</div>` : ''}</div>`).join('') || '<p class="muted">No orders yet.</p>'}</div>
+  ${d.invoices.length ? `<div class="card"><h2>Invoices</h2>${d.invoices.map(v => `<div class="item row"><b>${esc(v.id)}</b><span class="muted small">${esc(v.date)} · ${esc(v.order || '')}</span><span class="sp"></span><b>${esc(v.total)}</b>${v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">PDF</a>` : ''}</div>`).join('')}</div>` : ''}
+  <div class="card"><h2>Order again</h2><div class="grid"><select id="rp">${d.products.map(p => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.unit)})</option>`).join('')}</select><input id="rq" type="number" min="1" placeholder="Quantity"><input id="rd" type="date" title="Needed by"><input id="rn" placeholder="Note (optional)"></div>
+    <div class="row" style="margin-top:10px"><span class="sp"></span><button class="p" id="rgo" onclick="reorder()">Send request</button></div><div id="rmsg" class="small" style="margin-top:8px"></div></div>
+  <p class="muted small" style="margin-top:20px">This page is private to you. Please do not share the link.</p>`;
+}
+async function reorder() {
+  const b = $('#rgo'); b.disabled = true;
+  const r = await fetch('/api/portal/' + encodeURIComponent(T) + '/reorder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ product: $('#rp').value, qty: $('#rq').value, date: $('#rd').value, note: $('#rn').value }) });
+  const j = await r.json().catch(() => ({})); b.disabled = false;
+  $('#rmsg').innerHTML = r.ok ? `<span class="ok">Thank you! Request ${esc(j.id)} received. We will send the quotation shortly.</span>` : `<span class="late">${esc(j.error || 'Could not send. Please call us.')}</span>`;
+}
+load();
+</script>
+</body>
+</html>

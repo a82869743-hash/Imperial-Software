@@ -68,6 +68,7 @@ module.exports = function bot(ctx) {
     db.prepare('INSERT OR IGNORE INTO wa_seen VALUES (?,?)').run(m.id || 'md-' + Date.now() + Math.random(), Date.now());
     const w = who(p, m.text || ''), clientName = w.client ? w.client.name : w.lead ? w.lead.company : w.sample ? w.sample.client : '';
     const text = (m.media.type === 'image' ? '📷 Photo' : m.media.type === 'audio' ? '🎤 Voice note' : '📄 ' + (m.media.name || 'Document')) + (m.text ? ': ' + m.text : '');
+    if (m.media.type === 'document' && /\.pdf$/.test(m.media.url) && ctx.readPdfFrom) ctx.readPdfFrom({ url: m.media.url, phone: p, audience: w.audience, client: clientName, name: m.name }).catch(e => console.error('pdf', e.message));
     const base = { phone: p, name: m.name, text: text + '\n' + m.media.url, id: m.id, dir: 'in', client: clientName, div: (w.client || w.lead || {}).div || '', category: w.audience };
     if (w.audience !== 'customer' && w.audience !== 'lead') return save({ ...base, status: 'done', action: 'not_for_bot' });
     const pending = (getKV('payments', []) || []).some(x => x && same(x.client, clientName) && x.status === 'Pending');

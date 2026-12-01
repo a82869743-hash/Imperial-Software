@@ -25,6 +25,11 @@ function migrateRoles() {
     Object.entries(DEFAULT_FEATS).forEach(([r, f]) => { const cur = S.roleFeats[r]; S.roleFeats[r] = cur ? [...new Set([...cur, ...f.filter(x => ['recipes', 'codes', 'export', 'approveSample'].includes(x))])] : f; });
     S.settings.mig3 = 1; changed = true;
   }
+  if (S.settings && !S.settings.mig14) { // round 7 pages
+    const add = (page, roles) => Object.keys(S.roles).forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('*') && roles.includes(r) && !p.includes(page)) p.push(page); });
+    add('gate', ['Purchase & Store', 'Production Head', 'HR', 'Company Login']); add('safety', ['Production Head', 'HR', 'Lab / R&D', 'Purchase & Store']); add('targets', ['Marketing Head', 'Sales Executive']);
+    S.settings.mig14 = 1; changed = true;
+  }
   if (S.settings && !S.settings.mig13) { // round 6 pages
     const add = (page, roles) => Object.keys(S.roles).forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('*') && roles.includes(r) && !p.includes(page)) p.push(page); });
     add('planning', ['Production Head']); add('shipping', ['Marketing Head', 'Sales Executive', 'Accounts', 'Purchase & Store', 'Production Head']); add('bills', ['Accounts', 'Purchase & Store']); add('payroll', ['HR', 'Accounts']); add('hiring', ['HR']);

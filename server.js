@@ -75,7 +75,7 @@ const MODULE_KEYS = {
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans', 'learn'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
-  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: [], campaigns: [], todo: [], complaints: ['complaints'], renewals: ['renewals'], planning: [], shipping: [], bills: [], payroll: [], hiring: [], reports: []
+  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: [], campaigns: [], todo: [], complaints: ['complaints'], renewals: ['renewals'], planning: [], shipping: [], bills: [], payroll: [], hiring: [], reports: [], gate: [], safety: [], targets: []
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'leaves', 'results']; // attendance: only through check-in / check-out (attendance.js) or HR
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
@@ -527,6 +527,7 @@ require('./interns')(MSG_CTX);
 require('./more-agents')(MSG_CTX);
 require('./ops-agents')(MSG_CTX);
 require('./people-owner')(MSG_CTX);
+require('./round7')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 server.requestTimeout = 60 * 60e3; // big training videos on slow lines

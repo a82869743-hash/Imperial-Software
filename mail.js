@@ -60,13 +60,22 @@ module.exports = function mail(ctx) {
   async function syncBox(b) {
     const last = (db.prepare('SELECT last FROM mail_sync WHERE mailbox = ?').get(b.address) || {}).last || new Date(Date.now() - 14 * 864e5).toISOString();
     // Inbox only: Outlook's Junk folder is never read.
-    const d = await graph(`/users/${encodeURIComponent(b.address)}/mailFolders/inbox/messages?$top=50&$orderby=receivedDateTime desc&$filter=receivedDateTime gt ${last}&$select=id,subject,bodyPreview,body,from,toRecipients,receivedDateTime,conversationId,inferenceClassification`);
+    const d = await graph(`/users/${encodeURIComponent(b.address)}/mailFolders/inbox/messages?$top=50&$orderby=receivedDateTime desc&$filter=receivedDateTime gt ${last}&$select=id,subject,bodyPreview,body,from,toRecipients,receivedDateTime,conversationId,hasAttachments,inferenceClassification`);
     let newest = last;
-    (d.value || []).forEach(x => {
+    for (const x of (d.value || [])) {
+      let extra = '';
+      if (x.hasAttachments && ctx.pdfText && !db.prepare('SELECT 1 FROM mails WHERE id = ?').get(x.id)) {
+        try {
+          const at = await graph(`/users/${encodeURIComponent(b.address)}/messages/${x.id}/attachments?$select=name,contentType,size,contentBytes`);
+          for (const a of (at.value || []).filter(a => /pdf/i.test(a.contentType || a.name) && a.contentBytes && a.size < 10 * 1024 * 1024).slice(0, 3)) {
+            const t = await ctx.pdfText(Buffer.from(a.contentBytes, 'base64')); extra += `\n\n[Attachment: ${a.name}]\n` + (t || '(scanned PDF: no text to read)');
+          }
+        } catch (e) { console.error('mail attachments', e.message); }
+      }
       store(b.address, { id: x.id, from_addr: ((x.from || {}).emailAddress || {}).address, from_name: ((x.from || {}).emailAddress || {}).name, to_addr: ((x.toRecipients || [])[0] || { emailAddress: {} }).emailAddress.address,
-        subject: x.subject, preview: x.bodyPreview, body: (x.body || {}).content || '', received: x.receivedDateTime, conv: x.conversationId });
+        subject: x.subject, preview: x.bodyPreview, body: ((x.body || {}).content || '') + extra.slice(0, 20000), received: x.receivedDateTime, conv: x.conversationId });
       if (x.receivedDateTime > newest) newest = x.receivedDateTime;
-    });
+    }
     db.prepare('INSERT INTO mail_sync VALUES (?,?) ON CONFLICT(mailbox) DO UPDATE SET last = excluded.last').run(b.address, newest);
   }
   async function syncAll() { if (!LIVE) return; for (const b of boxes()) { try { await syncBox(b); } catch (e) { console.error('Mail sync', b.address, e.message); } } }
@@ -132,9 +141,11 @@ module.exports = function mail(ctx) {
   });
   // Test mode: sample mails to see the Work / Other filter working.
   // Test mode only: one mail as if it arrived (to try the agents).
-  app.post('/api/mail/sim', auth, (req, res) => {
+  app.post('/api/mail/sim', auth, async (req, res) => {
     if (LIVE || req.user.role !== 'Super Admin') return res.sendStatus(403);
     const b = req.body || {}, box = String(b.box || (boxes()[0] || {}).address || 'sales@example.com');
+    const extra = b.attach_url && ctx.pdfText ? `\n\n[Attachment]\n` + (await ctx.pdfText(b.attach_url)) : '';
+    if (extra) b.body = String(b.body || '') + extra;
     store(box, { id: 'sim-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6), from_addr: String(b.from_addr || ''), from_name: String(b.from_name || ''), subject: String(b.subject || ''), preview: String(b.body || '').slice(0, 200), body: String(b.body || ''), received: new Date().toISOString() });
     res.json({ ok: true });
   });

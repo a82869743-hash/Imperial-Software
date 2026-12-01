@@ -46,7 +46,8 @@ module.exports = function peopleOwner(ctx) {
       const perDay = (+u.salary || 0) / (wd.length || 26), lateDays = Math.floor(late / 3) * 0.5;
       const otBlocks = mine.filter(a => a.out).reduce((s, a) => s + Math.max(0, Math.floor(Math.max(0, toM(a.out) - toM(a.shiftEnd || '18:30')) / 30) - 1), 0);
       const ot = Math.round(otBlocks * 0.5 * perDay / 8 * 1.5), cut = Math.round((absent + lateDays) * perDay);
-      return { user: u.id, name: u.name, role: u.role, salary: +u.salary, workdays: wd.length, present: present.size, leave, absent, late, lateDays, otHours: otBlocks / 2, ot, cut, net: Math.max(0, Math.round(+u.salary - cut + ot)) };
+      const incentive = ctx.incentiveFor ? ctx.incentiveFor(u.id, month) : 0;
+      return { user: u.id, name: u.name, role: u.role, salary: +u.salary, workdays: wd.length, present: present.size, leave, absent, late, lateDays, otHours: otBlocks / 2, ot, incentive, cut, net: Math.max(0, Math.round(+u.salary - cut + ot + incentive)) };
     });
   }
   const getPay = m => { const r = db.prepare('SELECT * FROM payroll WHERE month = ?').get(m); return r && { ...r, rows: JSON.parse(r.rows || '[]') }; };
@@ -70,8 +71,8 @@ module.exports = function peopleOwner(ctx) {
   app.get('/api/payroll/:month.csv', auth, (req, res) => {
     const u = userById(req.user.id); if (!hrOk(u) && u.role !== 'Accounts') return res.sendStatus(403);
     const p = getPay(req.params.month); if (!p) return res.status(404).send('No sheet');
-    const head = ['Name', 'Team', 'Salary', 'Working days', 'Present', 'Leave', 'Absent', 'Late marks', 'Late cut (days)', 'OT hours', 'OT pay', 'Cut', 'Net'];
-    const csv = [head, ...p.rows.map(r => [r.name, r.role, r.salary, r.workdays, r.present, r.leave, r.absent, r.late, r.lateDays, r.otHours, r.ot, r.cut, r.net])].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const head = ['Name', 'Team', 'Salary', 'Working days', 'Present', 'Leave', 'Absent', 'Late marks', 'Late cut (days)', 'OT hours', 'OT pay', 'Incentive', 'Cut', 'Net'];
+    const csv = [head, ...p.rows.map(r => [r.name, r.role, r.salary, r.workdays, r.present, r.leave, r.absent, r.late, r.lateDays, r.otHours, r.ot, r.incentive || 0, r.cut, r.net])].map(l => l.map(x => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
     res.set('Content-Type', 'text/csv').set('Content-Disposition', `attachment; filename="salaries-${p.month}.csv"`).send('﻿' + csv);
   });
 
@@ -223,5 +224,6 @@ module.exports = function peopleOwner(ctx) {
   }, 15 * 60e3).unref();
   app.post('/api/people-owner/run', auth, (req, res) => { if (req.user.role !== 'Super Admin' && !hasFeat(req.user, 'agent')) return res.sendStatus(403); res.json({ ok: true, week: ownerWeek(true), reviews: reviews(true) }); });
   ctx.ensurePages && ctx.ensurePages({ payroll: ['HR', 'Accounts'], hiring: ['HR'] });
+  ctx.hiring = { addCandidate };
   return { payrollRows, draftPayroll, review, reviews, ownerWeek, shortlist, addCandidate };
 };
