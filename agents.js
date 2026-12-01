@@ -230,15 +230,16 @@ module.exports = function agents(ctx) {
       { id: 'leads', name: 'Lead and inquiry agent', what: 'Scores and assigns new leads, rate requests → inquiry + quotation draft, complaint mails routed', on: c.leads, mode: 'Marketing Head approves quotes', today: cnt('Lead agent') + cnt('Inquiry agent') + cnt('Mail agent') },
       { id: 'people', name: 'People agent', what: 'HR list at 11:00 (late, no check-out, not in), welcome for new joiners, intern test reminders', on: c.people, mode: 'Auto (HR approves leave)', today: cnt('People agent') },
       { id: 'machines', name: 'Machine agent', what: 'Service tasks 3 days ahead, missed service to Production Head and owners', on: c.machines, mode: 'Auto', today: cnt('Machine agent') },
-      { id: 'approvals', name: 'Approvals', what: 'Popup and WhatsApp to approvers, reminders, escalation', on: true, mode: 'People decide', today: db.prepare("SELECT COUNT(*) n FROM approvals WHERE decided > ? AND status IN ('approved','rejected')").get(day).n }
+      { id: 'approvals', name: 'Approvals', what: 'Popup and WhatsApp to approvers, reminders, escalation', on: true, mode: 'People decide', today: db.prepare("SELECT COUNT(*) n FROM approvals WHERE decided > ? AND status IN ('approved','rejected')").get(day).n },
+      ...(ctx.extraAgents || []).map(a => ({ id: a.id, name: a.name, what: a.what, on: c[a.id] !== false, mode: a.mode, today: a.agents.reduce((n, x) => n + cnt(x), 0) }))
     ];
-    res.json({ cfg: c, canAdmin: canAdmin(req.user), whatsapp: gw.state || 'stopped', groq: !!(ctx.agent && ctx.agent.KEY()), list, pendingApprovals: db.prepare("SELECT COUNT(*) n FROM approvals WHERE status = 'pending'").get().n,
+    res.json({ extra: (ctx.extraAgents || []).map(a => a.id), cfg: c, canAdmin: canAdmin(req.user), whatsapp: gw.state || 'stopped', groq: !!(ctx.agent && ctx.agent.KEY()), list, pendingApprovals: db.prepare("SELECT COUNT(*) n FROM approvals WHERE status = 'pending'").get().n,
       owners: owners().map(u => ({ name: u.name, phone: !!u.phone })) });
   });
   app.post('/api/agents/config', auth, (req, res) => {
     if (!canAdmin(req.user)) return res.status(403).json({ error: 'Only the main login or the Marketing Head can change the agents' });
     const b = req.body || {}, c = cfg(), n = { ...c };
-    ['stopAll', 'order', 'payment', 'brief', 'production', 'procurement', 'dispatch', 'leads', 'people', 'machines'].forEach(k => { if (b[k] !== undefined) n[k] = !!b[k]; });
+    ['stopAll', 'order', 'payment', 'brief', 'production', 'procurement', 'dispatch', 'leads', 'people', 'machines', ...(ctx.extraAgents || []).map(a => a.id)].forEach(k => { if (b[k] !== undefined) n[k] = !!b[k]; });
     if (b.briefTime !== undefined) { if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(b.briefTime)) return res.status(400).json({ error: 'Time like 08:30' }); n.briefTime = b.briefTime; }
     if (Array.isArray(b.briefExtra)) n.briefExtra = b.briefExtra.map(x => String(x).replace(/[^\d+]/g, '')).filter(x => last10(x).length === 10).slice(0, 5);
     ['bigOrder', 'bigPay'].forEach(k => { if (b[k] !== undefined && +b[k] >= 0) n[k] = Math.round(+b[k]); });

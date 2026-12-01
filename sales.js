@@ -111,6 +111,7 @@ module.exports = function sales(ctx) {
         const to = ctx.recipients ? ctx.recipients({ module: 'orders', div: (cl && cl.div) || bdiv, key: 'orders' }).filter(u => u.role === 'Marketing Head') : [];
         if (ctx.alert && to.length) ctx.alert({ key: 'mail-complaint:' + m.id, type: 'agent', msg: 'mail_complaint', urgent: true, vars: { client: (cl && cl.name) || m.from_name || from, subject: m.subject || '' }, to, link: '/#mail' });
         if (ctx.ownerAlert) ctx.ownerAlert(`⚠ ફરિયાદ (મેઇલ) ${(cl && cl.name) || m.from_name || from}: ${String(m.subject || '').slice(0, 120)}`, 'owner-mail-complaint:' + m.id);
+        if (ctx.complaints) ctx.complaints.add({ source: 'Mail', client: (cl && cl.name) || m.from_name || from, email: from, text: `${m.subject || ''}: ${String(m.body || m.preview || '').slice(0, 800)}`, div: (cl && cl.div) || bdiv });
         log('Mail agent', 'complaint routed', m.id, `${(cl && cl.name) || from}: ${m.subject}`);
         return;
       }
@@ -119,6 +120,6 @@ module.exports = function sales(ctx) {
   };
 
   app.post('/api/sales/run', auth, async (req, res) => { if (!(req.user.role === 'Super Admin' || hasFeat(req.user, 'agent'))) return res.sendStatus(403); await leadSweep(); res.json({ ok: true }); });
-  ctx.sales = { leadSweep, rfqIngest, scoreLead, ruleScore };
+  ctx.sales = { leadSweep, rfqIngest, scoreLead, ruleScore, quoteText };
   return ctx.sales;
 };

@@ -804,3 +804,13 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 #apFloat .apf-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 #apFloat .apf-f{margin-top:8px}
 #apFloat .ap-pop{gap:8px}
+/* My Day, intern portal, complaints */
+.td-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.td-item:last-child{border-bottom:0}
+.td-item .chk{flex:1;margin:0;align-items:flex-start}.td-item.done .chk span{text-decoration:line-through;color:var(--muted)}
+.td-item.urgent:not(.done) .chk span{font-weight:650}.td-item .muted.small{white-space:nowrap}
+@media (max-width:640px){.td-item{flex-wrap:wrap}.td-item .muted.small{white-space:normal}}
+.in-hero h2{font-size:22px}.in-course{padding:10px 0;border-bottom:1px solid var(--line)}.in-course:last-child{border-bottom:0}
+.in-test{padding:8px 0;border-bottom:1px solid var(--line);gap:10px}.in-test:last-child{border-bottom:0}
+.in-qa{margin-top:10px}.in-qa .ag-msg{margin-top:4px}
+.lc-item.locked{opacity:.45}.lc-item.locked button{cursor:not-allowed}
+.it-draft{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}.it-draft summary{cursor:pointer}.it-draft ol{margin:10px 0 6px 18px;padding:0}.it-draft li{margin-bottom:6px}

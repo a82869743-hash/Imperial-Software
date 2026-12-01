@@ -75,7 +75,7 @@ const MODULE_KEYS = {
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans', 'learn'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
-  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: [], campaigns: []
+  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: [], campaigns: [], todo: [], complaints: ['complaints'], renewals: ['renewals']
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'leaves', 'results']; // attendance: only through check-in / check-out (attendance.js) or HR
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
@@ -90,7 +90,7 @@ function viewOnly(role) {
   return (r ? JSON.parse(r.value)[role] : null) || [];
 }
 // Team template features until the main login has saved its own (roleFeats).
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining', 'agent', 'approveQuote', 'approveOrder'], Accounts: ['salary', 'export', 'confirmReceipt', 'checkInvoice'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining', 'agent', 'approveQuote', 'approveOrder', 'reorderMsg'], 'Sales Executive': ['reorderMsg'], Accounts: ['salary', 'export', 'confirmReceipt', 'checkInvoice'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const parseList = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const userPages = u => u.role === 'Super Admin' ? ['*'] : (u.mods && parseList(u.mods)) || rolePages(u.role);
 // Features (approvals, salaries, ...): the login's own list, else its team template's.
@@ -326,7 +326,7 @@ app.get('/api/recipe-views', auth, (req, res) => {
 
 /* Document numbers: each client reserves a small block so two people never get the same WO/SO/PO number. */
 db.exec('CREATE TABLE IF NOT EXISTS counters (prefix TEXT PRIMARY KEY, n INTEGER NOT NULL)');
-const START = { WO: 3100, SO: 2400, INQ: 500, PO: 7000, L: 1000, SMP: 300, INV: 9000, SR: 100, CL: 1000 };
+const START = { WO: 3100, SO: 2400, INQ: 500, PO: 7000, L: 1000, SMP: 300, INV: 9000, SR: 100, CL: 1000, CMP: 100 };
 // Always continues after the highest number already in the data too, so seeded or imported records never clash.
 const reserve = db.transaction((prefix, count) => {
   const row = db.prepare('SELECT n FROM counters WHERE prefix = ?').get(prefix);
@@ -517,10 +517,14 @@ require('./ai')(MSG_CTX);
 require('./wabot')(MSG_CTX);
 require('./campaigns')(MSG_CTX);
 require('./approvals')(MSG_CTX);
+require('./drafts')(MSG_CTX);
 require('./agents')(MSG_CTX);
 require('./factory')(MSG_CTX);
 require('./sales')(MSG_CTX);
 require('./people-agents')(MSG_CTX);
+require('./todos')(MSG_CTX);
+require('./interns')(MSG_CTX);
+require('./more-agents')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 server.requestTimeout = 60 * 60e3; // big training videos on slow lines

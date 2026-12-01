@@ -95,6 +95,18 @@ module.exports = function docs(ctx) {
         sign(d, co, p.approvedBy ? `Approved by ${p.approvedBy}` : 'Authorised signatory');
       } };
     },
+    certificate(c) {
+      const co = company(c.div || 'CHEM');
+      return { name: `Certificate_${String(c.name).replace(/[^\w]+/g, '_')}.pdf`, div: c.div || 'CHEM', build: d => {
+        letterhead(d, co, 'CERTIFICATE', c.id, istDate());
+        d.moveDown(3).font('Helvetica').fontSize(12).fillColor(MUTED).text('This is to certify that', 46, d.y, { width: 503, align: 'center' });
+        d.moveDown(0.6).font('Helvetica-Bold').fontSize(26).fillColor(INK).text(c.name, { width: 503, align: 'center' });
+        d.moveDown(0.6).font('Helvetica').fontSize(12).fillColor(INK).text(`has completed the ${c.role} training programme at ${co.legal}.`, { width: 503, align: 'center' });
+        d.moveDown(2); block(d, 'Courses completed', (c.courses || []).join(', ') || '-');
+        block(d, 'Average test score', `${c.avg}%`);
+        block(d, 'Approved by', `${c.by}, ${nice(istDate())}`);
+      } };
+    },
     wo(w) {
       const o = byId('orders', w.order) || {}, p = prodOf(w.productId), co = company(w.div), name = w.export && p.alias ? p.alias : p.name;
       return { name: `OrderConfirmation_${w.order || w.id}.pdf`, div: w.div, build: d => {

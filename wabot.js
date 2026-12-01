@@ -259,6 +259,7 @@ Reply ONLY with JSON: {"reply": "...", "intent": one of ${JSON.stringify(INTENTS
       if (ctx.payments && (action === 'payment_update' || /\b(paid|payment (done|made|sent|transferred)|transferred|utr|neft|rtgs|imps|bhej diya|kar diya|jama)\b/i.test(text))) ctx.payments.ingest({ source: 'Client WhatsApp', text, phone: p, client: clientName });
       if (ctx.sales && action === 'new_inquiry') ctx.sales.rfqIngest({ source: 'WhatsApp', text, phone: p, client: clientName, from_name: b.name }).catch(e => console.error('inquiry agent', e));
       if (ctx.orderAgent && (action === 'new_inquiry' || intent === 'order_query')) ctx.orderAgent.ingest({ source: 'WhatsApp', text, phone: p, from_name: clientName || b.name, ref: 'wa:' + id }).catch(e => console.error('order agent', e));
+      if (intent === 'complaint' && ctx.complaints) ctx.complaints.add({ source: 'WhatsApp', client: clientName || b.name || '+' + p, phone: p, text });
       if (intent === 'complaint' && ctx.ownerAlert) ctx.ownerAlert(`⚠ ફરિયાદ ${clientName || b.name || '+' + p}: "${text.slice(0, 160)}"`, 'complaint:' + id);
     }
     return id;

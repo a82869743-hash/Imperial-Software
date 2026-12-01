@@ -157,7 +157,7 @@ async function payStatement(inp) {
 async function ccLoad() {
   const box = $('#ccBox'); if (!box) return;
   let d, lg = []; try { d = await api('/api/agents'); if (d.canAdmin) lg = await api('/api/agents/log'); } catch (e) { box.innerHTML = `<div class="alert err">${esc(e.message)}</div>`; return; }
-  const c = d.cfg, A = d.canAdmin, sw = (k, onv) => A && ['order', 'payment', 'brief', 'production', 'procurement', 'dispatch', 'leads', 'people', 'machines'].includes(k) ? `<button class="btn sm" onclick="ccSet({${k}:${!onv}})">${onv ? 'Switch off' : 'Switch on'}</button>` : '';
+  const c = d.cfg, A = d.canAdmin, sw = (k, onv) => A && (['order', 'payment', 'brief', 'production', 'procurement', 'dispatch', 'leads', 'people', 'machines'].includes(k) || (d.extra || []).includes(k)) ? `<button class="btn sm" onclick="ccSet({${k}:${!onv}})">${onv ? 'Switch off' : 'Switch on'}</button>` : '';
   box.innerHTML = `${c.stopAll ? `<div class="alert err" style="margin:6px 0 12px"><b>Emergency stop is on.</b> No agent sends or replies. Approvals still reach people.${A ? ' <button class="btn sm p" onclick="ccSet({stopAll:false})">Start the agents again</button>' : ''}</div>` : ''}
     <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px"><span class="small">WhatsApp: <b>${esc(d.whatsapp)}</b> · Groq: <b>${d.groq ? 'connected' : 'not set'}</b> · approvals waiting: <b>${d.pendingApprovals}</b></span><span class="sp"></span>
       ${A && !c.stopAll ? `<button class="btn sm cc-stop" onclick="ccStop()"><i data-lucide="octagon-x"></i> Emergency stop</button>` : ''}</div>

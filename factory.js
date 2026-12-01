@@ -241,6 +241,6 @@ module.exports = function factory(ctx) {
   });
   app.post('/api/factory/run', auth, (req, res) => { if (!(req.user.role === 'Super Admin' || hasFeat(req.user, 'agent'))) return res.sendStatus(403); hourly(); res.json({ ok: true }); });
 
-  ctx.factory = { materialCheck, draftPO, draftInvoice, issueInvoice, onDispatched, nudges, vendorChase, qcCheck, cfg };
+  ctx.factory = { flowOf, materialCheck, draftPO, draftInvoice, issueInvoice, onDispatched, nudges, vendorChase, qcCheck, cfg };
   return ctx.factory;
 };
