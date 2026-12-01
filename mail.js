@@ -102,6 +102,7 @@ module.exports = function mail(ctx) {
     res.json({ live: LIVE, boxes: mine, mails, counts: { work: counts.work || 0, other: counts.other || 0 } });
   });
   const own = (u, id) => { const r = db.prepare('SELECT * FROM mails WHERE id = ?').get(String(id)); return r && myBoxes(u).some(b => b.address === r.mailbox) ? r : null; };
+  ctx.mailOwn = own;
   app.get('/api/mail/:id', auth, (req, res) => {
     const r = own(req.user, req.params.id); if (!r) return res.sendStatus(404);
     db.prepare('UPDATE mails SET read = 1 WHERE id = ?').run(r.id);

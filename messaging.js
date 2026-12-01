@@ -8,7 +8,7 @@ module.exports = function messaging(ctx) {
   const { app, db, auth, getKV, addNotifs, hasFeat, userPages, userDivs, canSee, todayStr, startSession, T } = ctx;
   const WA_LIVE = !!(process.env.WA_TOKEN && process.env.WA_PHONE_ID);
   const WA_API = `https://graph.facebook.com/${process.env.WA_API_VERSION || 'v20.0'}/${process.env.WA_PHONE_ID}/messages`;
-  const TPL = { alert: process.env.WA_TPL_ALERT || 'imperial_alert', otp: process.env.WA_TPL_OTP || 'imperial_otp', doc: process.env.WA_TPL_DOC || 'imperial_document' };
+  const TPL = { alert: process.env.WA_TPL_ALERT || 'imperial_alert', otp: process.env.WA_TPL_OTP || 'imperial_otp', doc: process.env.WA_TPL_DOC || 'imperial_document', followup: process.env.WA_TPL_FOLLOWUP || 'imperial_followup' };
 
   db.exec(`
     CREATE TABLE IF NOT EXISTS alerts_sent (key TEXT PRIMARY KEY, at INTEGER);
@@ -47,13 +47,15 @@ module.exports = function messaging(ctx) {
     if (!WA_LIVE) { db.prepare("UPDATE wa_outbox SET status = 'test' WHERE id = ?").run(row.id); return; }
     const kind = row.kind === 'otp' ? 'otp' : row.doc ? 'doc' : 'alert';
     const lang = { code: process.env.WA_TPL_LANG || 'en' };
-    const template = kind === 'otp'
+    // Follow-up agent: free text when the client wrote to us in the last 24 hours (WhatsApp's service window), else the follow-up template.
+    const open24 = row.kind === 'agent' && db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'wa_inbox'").get() && db.prepare('SELECT 1 FROM wa_inbox WHERE phone = ? AND at > ?').get(row.to_phone, Date.now() - 23.5 * 36e5);
+    const template = row.kind === 'agent' ? { name: TPL.followup, language: lang, components: [{ type: 'body', parameters: [{ type: 'text', text: row.text.replace(/\s*\n\s*/g, ' ').slice(0, 1000) }] }] } : kind === 'otp'
       ? { name: TPL.otp, language: lang, components: [{ type: 'body', parameters: [{ type: 'text', text: row.text }] }, { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: row.text }] }] }
       : kind === 'doc'
         ? { name: TPL.doc, language: lang, components: [{ type: 'header', parameters: [{ type: 'document', document: { link: row.doc, filename: row.doc.split('/').pop() } }] }, { type: 'body', parameters: [{ type: 'text', text: row.text.slice(0, 1000) }] }] }
         : { name: TPL.alert, language: lang, components: [{ type: 'body', parameters: [{ type: 'text', text: row.text.replace(/\s*\n\s*/g, ' ').slice(0, 1000) }] }] };
     try {
-      const r = await fetch(WA_API, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: row.to_phone, type: 'template', template }) });
+      const r = await fetch(WA_API, { method: 'POST', headers: { Authorization: 'Bearer ' + process.env.WA_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(open24 ? { messaging_product: 'whatsapp', to: row.to_phone, type: 'text', text: { body: row.text.slice(0, 4000) } } : { messaging_product: 'whatsapp', to: row.to_phone, type: 'template', template }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error((d.error && d.error.message) || 'HTTP ' + r.status);
       db.prepare("UPDATE wa_outbox SET status = 'sent', provider_id = ? WHERE id = ?").run(((d.messages || [])[0] || {}).id || '', row.id);

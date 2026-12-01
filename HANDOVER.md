@@ -431,4 +431,24 @@ Each change tested and committed separately on `claude/modest-rubin-pzxg8x`.
   (`learning.js`, `public/learn.js`).
 
 Still to connect (all optional, all have test modes): WhatsApp Business API, Microsoft 365 (Outlook), IndiaMART/TradeIndia
-keys, Tally connector, and later Groq for AI. See DEPLOY.md.
+keys, Tally connector. Groq is connected for the follow-up agent (section 12). See DEPLOY.md.
+
+## 12. Follow-up agent with Groq (Dec 2026)
+
+`ai.js` (server) and `public/agent.js` (page **Sales & CRM → Follow-up Agent**, plus **Draft reply with AI** in Mail).
+- **What it follows up**: new leads (days 0, 2, 5), quotations with no order (3, 7, 14), payments (2 days before due,
+  then 1, 7, 15 days after), samples sent with no feedback (4, 10), dispatch notice (same day), client replies.
+- **Human-like**: different wording each time (earlier messages are shown to the model), the contact's first name
+  ("ji" for Indian clients in warm tone), office hours only (default 10:00–19:00 IST, Mon–Sat, not on holidays), a
+  random minute, at most one message a day per client, 2 days between steps; missed old steps are not sent late.
+- **Stops by itself** when the client replies (WhatsApp webhook or synced mail), orders, pays, the item is closed, or
+  the client writes STOP. Payment reminders keep going after a reply (the accounts team decides).
+- **Ask first** (default): drafts go to the owner (lead owner, sample requester, Accounts for payments) with a bell /
+  WhatsApp notice; they edit, approve, write again, skip or stop. **Auto** sends by itself; replies always wait.
+- **Who sees it**: page `agent` (Marketing Head, Sales Executive, Accounts by default; sales people see their own
+  clients). Settings need the `agent` feature (Marketing Head) or the main login.
+- **Safety**: only whitelisted CRM facts go to Groq; texts with numbers not in the CRM, formula/recipe words,
+  formulation batch numbers, raw-material names or product codes fall back to the standard text.
+- **Models**: `openai/gpt-oss-120b`, falling back to `openai/gpt-oss-20b` (`GROQ_MODEL` to change). No Qwen.
+- Tables: `agent_tasks` (every follow-up and why), `agent_optout`, `wa_inbox`, `agent_usage`. Test-mode endpoint
+  `/api/agent/inbound-test` (main login, only while WhatsApp is not live) simulates a client reply.

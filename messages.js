@@ -1,6 +1,8 @@
 /* Alert and WhatsApp texts in English, Hindi and Gujarati. {name} is filled in from the event. */
 const M = {
   en: {
+    agent_draft: 'Follow-up ready for {client} ({what}). Check it and approve in Follow-up Agent.',
+    agent_reply: '{client} replied on WhatsApp. A reply is drafted in Follow-up Agent.',
     po_no_contact: 'Purchase order {id} is approved but {vendor} has no email or WhatsApp number. Add them on the vendor, then send the PO from Records.',
     leads_new: '{n} new leads from {src}. Open Leads to assign and call.',
     order_new: 'New order {id} from {client}: {qty} {unit} {product}, value {value}.',
@@ -31,6 +33,8 @@ const M = {
     client_einvoice: 'Dear {client}, please find e-invoice {no} dated {date} for {amount}. IRN {irn}. Thank you, {company}'
   },
   hi: {
+    agent_draft: '{client} के लिए फ़ॉलो-अप तैयार है ({what})। Follow-up Agent में देखकर मंज़ूर करें।',
+    agent_reply: '{client} ने WhatsApp पर जवाब दिया। Follow-up Agent में जवाब तैयार है।',
     po_no_contact: 'परचेज़ ऑर्डर {id} मंज़ूर है, पर {vendor} का ईमेल या WhatsApp नंबर नहीं है। वेंडर में जोड़ें, फिर रिकॉर्ड्स से PO भेजें।',
     leads_new: '{src} से {n} नई लीड। बाँटने और कॉल करने के लिए लीड्स खोलें।',
     order_new: 'नया ऑर्डर {id}, {client} से: {qty} {unit} {product}, मूल्य {value}।',
@@ -57,6 +61,8 @@ const M = {
     summary: 'Imperial: कल से {n} अपडेट'
   },
   gu: {
+    agent_draft: '{client} માટે ફોલો-અપ તૈયાર છે ({what}). Follow-up Agent માં જોઈને મંજૂર કરો.',
+    agent_reply: '{client} એ WhatsApp પર જવાબ આપ્યો. Follow-up Agent માં જવાબ તૈયાર છે.',
     po_no_contact: 'પરચેઝ ઓર્ડર {id} મંજૂર છે, પણ {vendor} નો ઈમેલ કે WhatsApp નંબર નથી. વેન્ડરમાં ઉમેરો, પછી રેકોર્ડ્સમાંથી PO મોકલો.',
     leads_new: '{src} તરફથી {n} નવી લીડ. સોંપવા અને કૉલ કરવા લીડ્સ ખોલો.',
     order_new: 'નવો ઓર્ડર {id}, {client} તરફથી: {qty} {unit} {product}, કિંમત {value}.',

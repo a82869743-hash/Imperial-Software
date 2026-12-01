@@ -75,7 +75,7 @@ const MODULE_KEYS = {
   dispatch: ['workorders', 'invoices'], machines: ['machines'], team: ['tasks', 'activity'],
   attendance: ['attendance', 'leaves', 'holidays'], training: ['modules', 'tests', 'results', 'internPlans', 'learn'], market: ['countries'],
   admin: ['divisions', 'roles', 'roleView', 'roleFeats', 'divModules', 'workflows', 'templates', 'settings'],
-  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: []
+  settings: ['workflows', 'templates', 'settings'], mail: [], records: [], scan: [], agent: []
 };
 const COMMON = ['notifs', 'log', 'tasks', 'activity', 'leaves', 'results']; // attendance: only through check-in / check-out (attendance.js) or HR
 const KEYS = [...new Set([...Object.values(MODULE_KEYS).flat(), ...COMMON])];
@@ -90,7 +90,7 @@ function viewOnly(role) {
   return (r ? JSON.parse(r.value)[role] : null) || [];
 }
 // Team template features until the main login has saved its own (roleFeats).
-const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
+const DEFAULT_FEATS = { 'Production Head': ['approveWO', 'approvePO', 'recipes', 'codes'], 'Marketing Head': ['auditTests', 'export', 'manageTraining', 'agent'], Accounts: ['salary', 'export'], HR: ['approveLeave', 'salary', 'manageTraining'], 'Lab / R&D': ['qaRelease', 'recipes', 'codes'], 'Sample Approver': ['approveSample', 'recipes', 'codes'] };
 const parseList = s => { try { const v = JSON.parse(s); return Array.isArray(v) ? v : null; } catch (e) { return null; } };
 const userPages = u => u.role === 'Super Admin' ? ['*'] : (u.mods && parseList(u.mods)) || rolePages(u.role);
 // Features (approvals, salaries, ...): the login's own list, else its team template's.
@@ -191,7 +191,7 @@ const app = express();
 // Behind a reverse proxy (Caddy / Nginx) trust its X-Forwarded-* headers so client IPs and HTTPS are seen correctly.
 app.set('trust proxy', process.env.TRUST_PROXY || 'loopback, linklocal, uniquelocal');
 app.disable('x-powered-by');
-app.use(express.json({ limit: '15mb' }));
+app.use(express.json({ limit: '15mb', verify: (req, res, buf) => { if (req.url.startsWith('/api/wa/webhook')) req.rawBody = buf; } })); // WhatsApp webhook signature needs the raw body
 const CSP = ["default-src 'self'", "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com", "img-src 'self' data: blob:",
   "media-src 'self' blob:", "connect-src 'self' https://cdnjs.cloudflare.com", "worker-src 'self'", "manifest-src 'self'", "frame-src 'self' https://www.youtube-nocookie.com", "frame-ancestors 'self'", "base-uri 'self'", "form-action 'self'"].join('; ');
@@ -509,6 +509,7 @@ require('./leadsync')(MSG_CTX);
 require('./attendance')(MSG_CTX);
 require('./docs')(MSG_CTX);
 require('./learning')(MSG_CTX);
+require('./ai')(MSG_CTX);
 
 const server = app.listen(PORT, () => console.log(`Imperial ERP running on http://localhost:${PORT}`));
 server.requestTimeout = 60 * 60e3; // big training videos on slow lines

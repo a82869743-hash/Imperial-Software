@@ -109,9 +109,20 @@ is compared on the server; photos stay on the server.
 Training uploads go up to 1 GB per file (`UPLOAD_MAX_MB`, default 1024). The Caddy setup allows 1100 MB per request.
 Make sure the server disk has room; files are kept in the data folder with the backups.
 
-### AI (later)
-Planned with Groq's free API tier (`GROQ_API_KEY`), not connected yet. Recipes and formulations must never be sent to
-any AI service.
+### Follow-up agent (Groq)
+Put the Groq key in `.env` as `GROQ_API_KEY` (free tier, console.groq.com → API Keys) and restart. The agent writes
+WhatsApp and mail follow-ups for new leads, quotations, payments, samples and dispatches, and drafts replies when a
+client writes. Settings are in **Follow-up Agent → Settings** (main login and Marketing Head): on/off, "Ask first" or
+"Auto", office hours, working days, cadence per type, tone, channels.
+- Only CRM facts go to Groq (names, client-facing product names, quantities, amounts, dates). Recipes, formulations,
+  raw materials and internal codes never do, and each text is checked before sending; anything with a number not in
+  the CRM or a secret word is replaced by the standard text.
+- WhatsApp: follow-ups outside the 24-hour window need an approved **utility** template `imperial_followup` with body
+  `{{1}}` (`WA_TPL_FOLLOWUP`). Inside the window (the client wrote in the last 24 hours) plain text is sent.
+- Client replies: in Meta → WhatsApp → Configuration set the webhook to `https://<your address>/api/wa/webhook`, the
+  verify token to `WA_VERIFY_TOKEN`, subscribe to `messages`, and set `WA_APP_SECRET`. A reply stops that client's
+  follow-ups and a reply is drafted for the owner; "STOP" puts the number on the do-not-message list.
+- Mail replies are seen from the synced Outlook mailboxes.
 
 ### Phone app and notifications
 The CRM can be installed from the browser (Android: menu → Install app; iPhone: Share → Add to Home Screen).
