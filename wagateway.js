@@ -86,6 +86,7 @@ module.exports = function gateway(ctx) {
   // Photos and PDFs (payment screenshots, POs): saved with the uploads, up to 10 MB.
   function mediaOf(msg) {
     let m = msg || {}; for (let i = 0; i < 3; i++) { const inner = (m.ephemeralMessage || m.viewOnceMessage || m.viewOnceMessageV2 || m.documentWithCaptionMessage || {}).message; if (!inner) break; m = inner; }
+    if (m.audioMessage) return { type: 'audio', caption: '', mime: m.audioMessage.mimetype || 'audio/ogg', size: +m.audioMessage.fileLength || 0 };
     if (m.imageMessage) return { type: 'image', caption: m.imageMessage.caption || '', mime: m.imageMessage.mimetype || 'image/jpeg', size: +m.imageMessage.fileLength || 0 };
     if (m.documentMessage && /pdf|image/.test(m.documentMessage.mimetype || '')) return { type: 'document', caption: m.documentMessage.caption || '', mime: m.documentMessage.mimetype, name: m.documentMessage.fileName || 'document', size: +m.documentMessage.fileLength || 0 };
     return null;
@@ -93,7 +94,7 @@ module.exports = function gateway(ctx) {
   async function saveMedia(m, md) {
     if (!Bmod || md.size > 10 * 1024 * 1024) return null;
     const buf = await Bmod.downloadMediaMessage(m, 'buffer', {}, { logger: require('pino')({ level: 'silent' }), reuploadRequest: sock && sock.updateMediaMessage });
-    const ext = /pdf/.test(md.mime) ? 'pdf' : /png/.test(md.mime) ? 'png' : /webp/.test(md.mime) ? 'webp' : 'jpg', file = require('crypto').randomBytes(16).toString('hex') + '.' + ext;
+    const ext = /audio|ogg|opus/.test(md.mime) ? 'ogg' : /pdf/.test(md.mime) ? 'pdf' : /png/.test(md.mime) ? 'png' : /webp/.test(md.mime) ? 'webp' : 'jpg', file = require('crypto').randomBytes(16).toString('hex') + '.' + ext;
     fs.writeFileSync(path.join(ctx.UPLOADS, file), buf); return '/files/' + file;
   }
   function onMessage(m) {
@@ -202,7 +203,7 @@ module.exports = function gateway(ctx) {
   // Tests without a phone: a message as if a client (or staff on the phone) wrote it.
   app.post('/api/wa/sim-incoming', auth, (req, res) => {
     if (!SIM || req.user.role !== 'Super Admin') return res.sendStatus(403);
-    const b = req.body || {}; incoming({ from: num(b.from), name: b.name || '', text: String(b.text || ''), id: b.id || 'simin-' + Date.now() + Math.random(), from_me: !!b.from_me, skipWait: !!b.skipWait, media: b.media && /^\/files\/[a-f0-9]{32}\.(jpg|png|pdf|webp)$/.test(b.media.url) ? { type: b.media.type === 'document' ? 'document' : 'image', url: b.media.url, name: String(b.media.name || '') } : undefined });
+    const b = req.body || {}; incoming({ from: num(b.from), name: b.name || '', text: String(b.text || ''), id: b.id || 'simin-' + Date.now() + Math.random(), from_me: !!b.from_me, skipWait: !!b.skipWait, media: b.media && /^\/files\/[a-f0-9]{32}\.(jpg|png|pdf|webp|ogg)$/.test(b.media.url) ? { type: b.media.type === 'document' ? 'document' : b.media.type === 'audio' ? 'audio' : 'image', url: b.media.url, name: String(b.media.name || '') } : undefined });
     res.json({ ok: true });
   });
 

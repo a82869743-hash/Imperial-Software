@@ -48,6 +48,8 @@ module.exports = function bot(ctx) {
     if (staff) {
       if (db.prepare('SELECT 1 FROM wa_seen WHERE id = ?').get(m.id || '-')) return;
       db.prepare('INSERT OR IGNORE INTO wa_seen VALUES (?,?)').run(m.id || 'st-' + Date.now() + Math.random(), Date.now());
+      if (ctx.voiceTask && ctx.voiceTask.wants(staff, m)) { ctx.voiceTask.handle(staff, m).catch(e => console.error('voice task', e)); return; }
+      if (m.media && !m.text) return;
       const send = text => { ctx.queueWA({ phone: p, name: staff.name, userId: staff.id, kind: 'reply', text }); save({ phone: p, name: staff.name, text: m.text, dir: 'in', client: staff.name, category: 'staff', reply: text, action: 'approval', status: 'done' }); return true; };
       Promise.resolve(ctx.approvals.fromStaff(staff, m.text, send)).then(done => { if (done === false) save({ phone: p, name: staff.name, text: m.text, dir: 'in', client: staff.name, category: 'staff', action: 'staff_message', status: 'done' }); }).catch(e => console.error('approval reply', e));
       return;
@@ -65,7 +67,7 @@ module.exports = function bot(ctx) {
     if (db.prepare('SELECT 1 FROM wa_seen WHERE id = ?').get(m.id || '-')) return;
     db.prepare('INSERT OR IGNORE INTO wa_seen VALUES (?,?)').run(m.id || 'md-' + Date.now() + Math.random(), Date.now());
     const w = who(p, m.text || ''), clientName = w.client ? w.client.name : w.lead ? w.lead.company : w.sample ? w.sample.client : '';
-    const text = (m.media.type === 'image' ? '📷 Photo' : '📄 ' + (m.media.name || 'Document')) + (m.text ? ': ' + m.text : '');
+    const text = (m.media.type === 'image' ? '📷 Photo' : m.media.type === 'audio' ? '🎤 Voice note' : '📄 ' + (m.media.name || 'Document')) + (m.text ? ': ' + m.text : '');
     const base = { phone: p, name: m.name, text: text + '\n' + m.media.url, id: m.id, dir: 'in', client: clientName, div: (w.client || w.lead || {}).div || '', category: w.audience };
     if (w.audience !== 'customer' && w.audience !== 'lead') return save({ ...base, status: 'done', action: 'not_for_bot' });
     const pending = (getKV('payments', []) || []).some(x => x && same(x.client, clientName) && x.status === 'Pending');

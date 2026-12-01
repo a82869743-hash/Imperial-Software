@@ -95,6 +95,31 @@ module.exports = function docs(ctx) {
         sign(d, co, p.approvedBy ? `Approved by ${p.approvedBy}` : 'Authorised signatory');
       } };
     },
+    commercial(o) {
+      const p = prodOf(o.productId), co = company(o.div), name = p.alias || p.name, cur = o.currency || 'USD', val = (+o.qty || 0) * (+o.rate || 0);
+      return { name: `CommercialInvoice_${o.id}.pdf`, div: o.div, build: d => {
+        letterhead(d, co, 'COMMERCIAL INVOICE', o.id, istDate());
+        block(d, 'Buyer', `${o.client}${o.country ? '\n' + o.country : ''}${o.poNo ? '\nBuyer PO: ' + o.poNo : ''}`);
+        block(d, 'Shipment', `Port of loading: Mundra, India · Country of origin: India${p.haz ? ' · Hazardous: see MSDS for UN number and class' : ''}`);
+        table(d, [{ h: 'Description', w: 0.42 }, { h: 'Quantity', w: 0.18, a: 'right' }, { h: 'Rate', w: 0.18, a: 'right' }, { h: 'Amount', w: 0.22, a: 'right' }], [[name, `${o.qty} ${o.unit}`, amt(o.rate, cur), amt(val, cur)]]);
+        totals(d, [['Total', amt(val, cur), true]]);
+        block(d, 'Declaration', 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.');
+        sign(d, co);
+      } };
+    },
+    packing(o) {
+      const p = prodOf(o.productId), co = company(o.div), name = p.alias || p.name, per = /kg|L/i.test(o.unit) ? 200 : 0, pk = per ? Math.ceil((+o.qty || 0) / per) : 0;
+      const net = /kg/i.test(o.unit) ? +o.qty : /L/i.test(o.unit) ? Math.round((+o.qty || 0) * (+p.density || 1)) : 0;
+      return { name: `PackingList_${o.id}.pdf`, div: o.div, build: d => {
+        letterhead(d, co, 'PACKING LIST', o.id, istDate());
+        block(d, 'Buyer', `${o.client}${o.country ? '\n' + o.country : ''}`);
+        table(d, [{ h: 'Description', w: 0.36 }, { h: 'Packages', w: 0.2, a: 'right' }, { h: 'Quantity', w: 0.2, a: 'right' }, { h: 'Net weight', w: 0.24, a: 'right' }],
+          [[name, pk ? `${pk} × 200 ${/L/i.test(o.unit) ? 'L' : 'kg'} HDPE drums` : '-', `${o.qty} ${o.unit}`, net ? `${net.toLocaleString('en-IN')} kg` : '-']]);
+        block(d, 'Marks', `${o.client} / ${o.id} / Made in India${p.haz ? ' / HAZ labels as per MSDS' : ''}`);
+        block(d, 'Note', 'Gross weight and final package count are confirmed at loading.');
+        sign(d, co);
+      } };
+    },
     certificate(c) {
       const co = company(c.div || 'CHEM');
       return { name: `Certificate_${String(c.name).replace(/[^\w]+/g, '_')}.pdf`, div: c.div || 'CHEM', build: d => {

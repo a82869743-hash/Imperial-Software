@@ -49,10 +49,12 @@ module.exports = function tally(ctx) {
     const c = cfg(), done = new Set(db.prepare("SELECT key FROM tally_sync WHERE status = 'done'").all().map(r => r.key)), out = [];
     getKV('invoices', []).filter(v => v && v.status !== 'Cancelled' && (!divFilter || divFilter(v.div))).forEach(v => {
       const key = 'INV:' + v.id; if (done.has(key)) return;
+      if (ctx.tallyHold && ctx.tallyHold(key, v, 'invoice')) return; // unusual: waits for Accounts
       out.push({ key, kind: 'Sales invoice', ref: v.id, date: v.date, company: coName(v.div, c), ledger: envelope(coName(v.div, c), partyLedger(v.client, v, c), 'All Masters'), xml: envelope(coName(v.div, c), salesVoucher(v, c)) });
     });
     getKV('payments', []).filter(p => p && p.status === 'Received' && (!divFilter || divFilter(p.div))).forEach(p => {
       const key = 'RCPT:' + p.id; if (done.has(key)) return;
+      if (ctx.tallyHold && ctx.tallyHold(key, p, 'receipt')) return;
       out.push({ key, kind: 'Payment received', ref: `${p.order} ${p.label || ''}`.trim(), date: p.paidOn || p.due, company: coName(p.div, c), ledger: envelope(coName(p.div, c), partyLedger(p.client, { state: '' }, c), 'All Masters'), xml: envelope(coName(p.div, c), receiptVoucher(p, c)) });
     });
     return out.sort((a, b) => String(a.date).localeCompare(String(b.date)));

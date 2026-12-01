@@ -25,6 +25,11 @@ function migrateRoles() {
     Object.entries(DEFAULT_FEATS).forEach(([r, f]) => { const cur = S.roleFeats[r]; S.roleFeats[r] = cur ? [...new Set([...cur, ...f.filter(x => ['recipes', 'codes', 'export', 'approveSample'].includes(x))])] : f; });
     S.settings.mig3 = 1; changed = true;
   }
+  if (S.settings && !S.settings.mig13) { // round 6 pages
+    const add = (page, roles) => Object.keys(S.roles).forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('*') && roles.includes(r) && !p.includes(page)) p.push(page); });
+    add('planning', ['Production Head']); add('shipping', ['Marketing Head', 'Sales Executive', 'Accounts', 'Purchase & Store', 'Production Head']); add('bills', ['Accounts', 'Purchase & Store']); add('payroll', ['HR', 'Accounts']); add('hiring', ['HR']);
+    S.settings.mig13 = 1; changed = true;
+  }
   if (S.settings && !S.settings.mig12) { // My Day for everyone; complaints and renewals
     const add = (page, roles) => Object.keys(S.roles).forEach(r => { const p = S.roles[r]; if (Array.isArray(p) && !p.includes('*') && (roles === '*' || roles.includes(r)) && !p.includes(page)) p.splice(1, 0, page); });
     add('todo', '*'); add('complaints', ['Marketing Head', 'Sales Executive', 'Lab / R&D', 'Production Head', 'Company Login']); add('renewals', ['Accounts', 'HR', 'Marketing Head', 'Production Head', 'Purchase & Store']);

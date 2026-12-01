@@ -814,3 +814,5 @@ table.kv th{width:200px;text-align:left;color:var(--muted);font-weight:600;text-
 .in-qa{margin-top:10px}.in-qa .ag-msg{margin-top:4px}
 .lc-item.locked{opacity:.45}.lc-item.locked button{cursor:not-allowed}
 .it-draft{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px}.it-draft summary{cursor:pointer}.it-draft ol{margin:10px 0 6px 18px;padding:0}.it-draft li{margin-bottom:6px}
+.cf-week{border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:150px}.cf-week.neg{border-color:#f3b4b4;background:rgba(220,38,38,.06)}
+.sh-row{padding:10px 0;border-bottom:1px solid var(--line);gap:10px}.sh-row:last-child{border-bottom:0}

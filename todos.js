@@ -97,6 +97,7 @@ module.exports = function todos(ctx) {
     // Complaints and renewals
     L('complaints').filter(c => c.status === 'Lab check' && role === 'Lab / R&D' && inDivs(u, c.div)).forEach(c => add('cmp:' + c.id, `Check complaint ${c.id} from ${c.client}${c.batch ? ' (batch ' + c.batch + ')' : ''} and write the finding`, '/#complaints', 2));
     L('renewals').filter(r => r.expires && (r.owner === u.id) && daysSince(r.expires) >= -15 && !r.renewed).forEach(r => add('ren:' + r.id + ':' + r.expires, `Renew ${r.name} (expires ${r.expires})`, '/#renewals', daysSince(r.expires) >= -3 ? 2 : 0));
+    (ctx.todoSources || []).forEach(f => { try { (f(u) || []).forEach(x => add(x.ref, x.title, x.link || '', x.prio || 0)); } catch (e) { console.error('todo source', e.message); } });
     // Planner tasks given to them for today or earlier
     L('tasks').filter(t => t.user === u.id && !t.done && (t.due || t.date) <= todayStr()).forEach(t => add('task:' + t.id, t.title + (t.by ? '' : ''), '/#team', 1));
     return out;
@@ -243,6 +244,10 @@ module.exports = function todos(ctx) {
   }
   ctx.afterSaveHooks.push(key => { if (key === 'roles') setTimeout(grant, 500); });
   ctx.ensurePages({ todo: '*' });
-  ctx.todos = { refresh, refreshAll, listFor, stats, teamOf, morning, evening, teamReport };
+  function addTodo(userId, title, date, by, link) {
+    const r = db.prepare('INSERT INTO todos (user,date,title,link,src,ref,prio,created,added_by) VALUES (?,?,?,?,?,?,?,?,?)').run(userId, date || todayStr(), String(title).slice(0, 200), link || '', 'head', 'n' + Date.now() + Math.random().toString(36).slice(2, 6), 1, Date.now(), by);
+    return r.lastInsertRowid;
+  }
+  ctx.todos = { addTodo, refresh, refreshAll, listFor, stats, teamOf, morning, evening, teamReport };
   return ctx.todos;
 };
