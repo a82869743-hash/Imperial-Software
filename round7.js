@@ -41,9 +41,11 @@ module.exports = function round7(ctx) {
   /* ================= 6. Reading PDFs ================= */
   AG('pdfread', 'PDF reader', 'Client POs, vendor bills and CVs in PDF (mail, WhatsApp, upload) are read by the agents', 'Auto', ['PDF reader']);
   // Mozilla's PDF engine (text only, no rendering); quiet about the missing canvas module it does not need here.
-  const pdfjs = (() => { const w = console.warn, l = console.log; console.warn = console.log = () => { }; try { return require('pdfjs-dist/legacy/build/pdf.js'); } catch (e) { return null; } finally { console.warn = w; console.log = l; } })();
+  // pdf.js 4 is an ES module: loaded once, on first use; quiet about the canvas module it does not need for text.
+  let pdfjsP = null;
+  const loadPdfjs = () => pdfjsP || (pdfjsP = (async () => { const w = console.warn, l = console.log; console.warn = console.log = () => { }; try { return await import('pdfjs-dist/legacy/build/pdf.mjs'); } catch (e) { console.error('pdf.js', e.message); return null; } finally { console.warn = w; console.log = l; } })());
   async function pdfText(src) {
-    if (!pdfjs) return '';
+    const pdfjs = await loadPdfjs(); if (!pdfjs) return '';
     const buf = Buffer.isBuffer(src) ? src : (fileOf(src) && fs.existsSync(fileOf(src)) ? fs.readFileSync(fileOf(src)) : null);
     if (!buf || buf.length > 10 * 1024 * 1024) return '';
     const read = async () => {

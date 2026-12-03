@@ -8,13 +8,17 @@
     "start": "node server.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.24",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
+    "baileys-antiban": "4.10.0",
     "better-sqlite3": "11.7.0",
     "express": "4.22.3",
-    "pdfjs-dist": "3.11.174",
+    "imapflow": "2.12.1",
+    "mailparser": "3.14.5",
+    "nodemailer": "10.6.0",
+    "pdfjs-dist": "4.10.38",
     "pdfkit": "0.15.2",
     "web-push": "3.6.7"
   },

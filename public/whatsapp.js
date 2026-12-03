@@ -31,6 +31,7 @@ function waDrawLink() {
   if (s.mode === 'meta') body = '<div class="muted small">WhatsApp Business API is set on the server (WA_TOKEN), so the QR link is not used.</div>';
   else if (s.state === 'linked') body = `<div class="small">Sending and receiving from <b>+${esc((s.me || {}).id || '')}</b>${s.me && s.me.name ? ' (' + esc(s.me.name) + ')' : ''}${s.mode === 'simulate' ? ' · simulated for testing' : ''}.</div>
     <div class="muted small" style="margin-top:4px">Waiting to send: ${s.queued.reply} replies, ${s.queued.high} alerts and follow-ups, ${s.queued.bulk} campaign messages.</div>
+    ${waHealth(s)}
     ${s.canLink ? `<button class="btn sm" style="margin-top:8px" onclick="waUnlinkPhone()">Unlink this phone</button>` : ''}`;
   else if (s.state === 'qr' && s.qr) body = `<div class="wa-qr">${waQR(s.qr)}</div><ol class="small" style="margin:6px 0 0 18px;padding:0"><li>Open WhatsApp on the company phone</li><li>Tap ⋮ (Android) or Settings (iPhone) → <b>Linked devices</b> → <b>Link a device</b></li><li>Point the phone at this QR</li></ol><div class="muted small">The QR changes every few seconds; this page keeps it fresh.</div>`;
   else if (s.canLink) body = `<div class="small">${s.error ? esc(s.error) + '<br>' : ''}Link the company WhatsApp number once. The phone stays the main device; the CRM works like WhatsApp Web.</div><button class="btn p" style="margin-top:8px" onclick="waLinkPhone()"><i data-lucide="qr-code"></i> Link WhatsApp</button>`;
@@ -90,3 +91,13 @@ async function waReply() {
   try { await api('/api/wa/inbox/' + encodeURIComponent(WA.open) + '/reply', { text }); toast('Sent'); WA.conv = await api('/api/wa/inbox'); waDrawList(); waOpen(WA.open, true); } catch (e) { toast(e.message); }
 }
 async function waAct(a) { try { await api('/api/wa/inbox/' + encodeURIComponent(WA.open) + '/' + a, {}); WA.conv = await api('/api/wa/inbox'); waDrawList(); waOpen(WA.open, true); } catch (e) { toast(e.message); } }
+
+/* Anti-ban health of the linked number (baileys-antiban + connection health), as in the GK / O3 / GOC gateways. */
+function waHealth(s) {
+  const a = s.antiban, c = s.connection || {}; if (!a && !c.level) return '';
+  const tone = r => r === 'low' ? 'green' : r === 'medium' ? 'amber' : 'red', w = a && a.warmup;
+  return `<div class="wa-health"><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px">
+    ${a && a.risk ? `<span class="pill ${tone(a.risk)}">Ban risk: ${esc(a.risk)}</span>` : ''}${c.level ? `<span class="pill ${tone(c.level)}">Connection: ${esc(c.level)}</span>` : ''}
+    ${w && w.phase === 'warming' ? `<span class="pill blue">New number warm-up: day ${w.day} of ${w.totalDays}, ${w.todaySent}/${w.todayLimit} today</span>` : ''}${a && a.timelocked ? '<span class="pill red">WhatsApp limit on new chats</span>' : ''}${s.quietNow ? '<span class="pill grey">Campaigns wait till 9 am</span>' : ''}</div>
+    ${a && a.risk && a.risk !== 'low' ? `<div class="small red-t" style="margin-top:4px">${esc(a.recommendation || '')}</div>` : c.level && c.level !== 'low' ? `<div class="small red-t" style="margin-top:4px">${esc(c.recommendation || '')}</div>` : ''}</div>`;
+}

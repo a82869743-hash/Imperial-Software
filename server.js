@@ -506,6 +506,7 @@ MSG_CTX.reserve = reserve;
 require('./wagateway')(MSG_CTX); // before messaging: WhatsApp through the linked phone
 const MSG = require('./messaging')(MSG_CTX);
 onDataChange = MSG.onDataChange;
+require('./mailconnect')(MSG_CTX);
 require('./mail')(MSG_CTX);
 require('./tally')(MSG_CTX);
 MSG_CTX.reserve = reserve;

@@ -10,6 +10,7 @@ module.exports = function mail(ctx) {
     CREATE INDEX IF NOT EXISTS mails_box ON mails(mailbox, received);
     CREATE TABLE IF NOT EXISTS mail_rules (who TEXT PRIMARY KEY, cat TEXT, by TEXT, at INTEGER);
     CREATE TABLE IF NOT EXISTS mail_sync (mailbox TEXT PRIMARY KEY, last TEXT);`);
+  try { db.exec('ALTER TABLE mails ADD COLUMN msgid TEXT'); } catch (e) { /* there already */ } // for threading replies from password-connected mailboxes
 
   /* ---------- Mailboxes and who may use them ---------- */
   const boxes = () => ((getKV('settings', {}) || {}).mailboxes || []).filter(b => b && /@/.test(b.address));
@@ -38,8 +39,8 @@ module.exports = function mail(ctx) {
   }
   function store(box, m) {
     const [cat, reason] = classify(m);
-    const r = db.prepare('INSERT OR IGNORE INTO mails (id,mailbox,from_addr,from_name,to_addr,subject,preview,body,received,cat,reason,conv) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
-      .run(m.id, box, m.from_addr, m.from_name, m.to_addr || box, m.subject || '(no subject)', m.preview || '', m.body || '', m.received, cat, reason, m.conv || '');
+    const r = db.prepare('INSERT OR IGNORE INTO mails (id,mailbox,from_addr,from_name,to_addr,subject,preview,body,received,cat,reason,conv,msgid) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(m.id, box, m.from_addr, m.from_name, m.to_addr || box, m.subject || '(no subject)', m.preview || '', m.body || '', m.received, cat, reason, m.conv || '', m.msgid || '');
     if (r.changes && ctx.onMail) setImmediate(() => ctx.onMail(box, { ...m, cat })); // agents: bank alerts, client POs, remittances
   }
 
@@ -78,10 +79,21 @@ module.exports = function mail(ctx) {
     }
     db.prepare('INSERT INTO mail_sync VALUES (?,?) ON CONFLICT(mailbox) DO UPDATE SET last = excluded.last').run(b.address, newest);
   }
-  async function syncAll() { if (!LIVE) return; for (const b of boxes()) { try { await syncBox(b); } catch (e) { console.error('Mail sync', b.address, e.message); } } }
-  setInterval(syncAll, 5 * 60e3).unref(); setTimeout(syncAll, 15e3).unref();
+  const acct = a => !!(ctx.mailAccounts && ctx.mailAccounts.get(a));
+  ctx.mailSyncOne = a => ctx.mailAccounts ? ctx.mailAccounts.sync(a, store) : Promise.resolve(0);
+  async function syncAll() {
+    if (LIVE) for (const b of boxes().filter(b => !acct(b.address))) { try { await syncBox(b); } catch (e) { console.error('Mail sync', b.address, e.message); } }
+    if (ctx.mailAccounts) for (const a of ctx.mailAccounts.list()) await ctx.mailSyncOne(a).catch(e => console.error('Mail sync', a, e.message));
+  }
+  setInterval(syncAll, 3 * 60e3).unref(); setTimeout(syncAll, 15e3).unref();
 
+  const attachList = attach => { let list = []; try { list = String(attach || '').startsWith('[') ? JSON.parse(attach) : attach ? [{ p: attach, n: 'document.pdf' }] : []; } catch (e) { list = []; } return list.filter(a => /^\/files\/[a-f0-9]{32}\.pdf$/.test(a.p)); };
   async function send({ from, to, subject, body, replyTo, attach }) {
+    if (acct(from)) {
+      const orig = replyTo ? db.prepare('SELECT msgid FROM mails WHERE id = ?').get(String(replyTo)) : null;
+      const co = (((getKV('settings', {}) || {}).companies || {})[(boxes().find(b => b.address === from) || {}).div] || {}).legal || '';
+      return ctx.mailAccounts.send(from, { to, subject, body, inReplyTo: (orig && orig.msgid) || '', fromName: co, attachments: attachList(attach).map(a => ({ filename: a.n || 'document.pdf', path: require('path').join(ctx.UPLOADS, a.p.split('/').pop()) })) });
+    }
     if (!LIVE) return 'test';
     if (replyTo) await graph(`/users/${encodeURIComponent(from)}/messages/${encodeURIComponent(replyTo)}/reply`, { method: 'POST', body: JSON.stringify({ comment: body }) });
     else {
@@ -96,7 +108,7 @@ module.exports = function mail(ctx) {
   ctx.sendMail = async id => {
     const r = db.prepare('SELECT * FROM mail_outbox WHERE id = ?').get(id); if (!r) return;
     const from = r.mailbox || boxes()[0]?.address;
-    if (!LIVE || !from) return db.prepare("UPDATE mail_outbox SET status = 'test', mailbox = ? WHERE id = ?").run(from || '', id);
+    if ((!LIVE && !acct(from)) || !from) return db.prepare("UPDATE mail_outbox SET status = 'test', mailbox = ? WHERE id = ?").run(from || '', id);
     try { await send({ from, to: r.to_addr, subject: r.subject, body: r.body, attach: r.attach }); db.prepare("UPDATE mail_outbox SET status = 'sent', mailbox = ? WHERE id = ?").run(from, id); }
     catch (e) { db.prepare("UPDATE mail_outbox SET status = 'failed', error = ? WHERE id = ?").run(e.message, id); }
   };
@@ -105,11 +117,11 @@ module.exports = function mail(ctx) {
   const pick = r => ({ id: r.id, mailbox: r.mailbox, from: r.from_addr, name: r.from_name, subject: r.subject, preview: r.preview, received: r.received, cat: r.cat, reason: r.reason, read: !!r.read });
   app.get('/api/mail', auth, (req, res) => {
     const mine = myBoxes(req.user), want = mine.filter(b => (!req.query.box || b.address === req.query.box) && (!req.query.div || req.query.div === 'all' || !b.div || ctx.grp(b.div) === ctx.grp(req.query.div)));
-    if (!want.length) return res.json({ live: LIVE, boxes: mine, mails: [], counts: { work: 0, other: 0 } });
+    if (!want.length) return res.json({ live: LIVE || mine.some(b => acct(b.address)), boxes: mine, mails: [], counts: { work: 0, other: 0 } });
     const q = want.map(() => '?').join(','), args = want.map(b => b.address);
     const counts = Object.fromEntries(db.prepare(`SELECT cat, COUNT(*) n FROM mails WHERE mailbox IN (${q}) AND read = 0 GROUP BY cat`).all(...args).map(r => [r.cat, r.n]));
     const mails = db.prepare(`SELECT * FROM mails WHERE mailbox IN (${q}) AND cat = ? ORDER BY received DESC LIMIT 200`).all(...args, req.query.cat === 'other' ? 'other' : 'work').map(pick);
-    res.json({ live: LIVE, boxes: mine, mails, counts: { work: counts.work || 0, other: counts.other || 0 } });
+    res.json({ live: LIVE || mine.some(b => acct(b.address)), boxes: mine, mails, counts: { work: counts.work || 0, other: counts.other || 0 } });
   });
   const own = (u, id) => { const r = db.prepare('SELECT * FROM mails WHERE id = ?').get(String(id)); return r && myBoxes(u).some(b => b.address === r.mailbox) ? r : null; };
   ctx.mailOwn = own;
@@ -137,7 +149,7 @@ module.exports = function mail(ctx) {
     const to = reply ? reply.from_addr : String(b.to), subject = reply ? 'Re: ' + reply.subject.replace(/^re:\s*/i, '') : String(b.subject || '').slice(0, 300);
     const id = db.prepare("INSERT INTO mail_outbox (at,mailbox,to_addr,subject,body,status) VALUES (?,?,?,?,?, 'sending')").run(Date.now(), from, to, subject, String(b.body || '').slice(0, 50000)).lastInsertRowid;
     try { const st = await send({ from, to, subject, body: String(b.body || ''), replyTo: reply && reply.id }); db.prepare('UPDATE mail_outbox SET status = ? WHERE id = ?').run(st, id); res.json({ ok: true, status: st, from }); }
-    catch (e) { db.prepare("UPDATE mail_outbox SET status = 'failed', error = ? WHERE id = ?").run(e.message, id); res.status(502).json({ error: 'Outlook did not accept the mail: ' + e.message }); }
+    catch (e) { db.prepare("UPDATE mail_outbox SET status = 'failed', error = ? WHERE id = ?").run(e.message, id); res.status(502).json({ error: 'The mail server did not accept the mail: ' + e.message }); }
   });
   // Test mode: sample mails to see the Work / Other filter working.
   // Test mode only: one mail as if it arrived (to try the agents).

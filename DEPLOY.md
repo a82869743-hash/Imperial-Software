@@ -54,7 +54,7 @@ docker compose logs -f erp
 
 ## Option B: without Docker
 
-For a server where Docker isn't wanted. Needs Node.js 20 or newer.
+For a server where Docker isn't wanted. Needs Node.js 22 or newer.
 
 ```bash
 sudo useradd --system --home /opt/imperial-erp imperial
@@ -83,7 +83,21 @@ and sign-in codes show there too. Add each connection when its account is ready,
 3. Set `WA_TOKEN` (a permanent access token) and `WA_PHONE_ID`, and set `PUBLIC_URL` to the CRM address.
 4. Each person's mobile number goes in **Admin → Users**. Alerts follow their modules, features and companies.
 
-### Outlook mail (Microsoft 365)
+### Mailboxes with email and password (easiest)
+In the CRM, **Mail → Mailboxes → Connect a mailbox**: type the email address and its password, and click Connect. The
+mail server is found by itself (Gmail, Google Workspace, Outlook.com, Microsoft 365, Zoho, GoDaddy, Hostinger, Titan,
+Yahoo, Rediff, or the company's own server from its mail records); the login is tested before anything is saved. Staff
+can connect their own work mailbox from the Mail page. New mail comes in every 3 minutes (PDF attachments are read for
+the agents) and replies go out from that mailbox, threaded, with a copy in Sent.
+- **Gmail / Google Workspace, Yahoo, Outlook.com**: use an **App Password** (needs 2-step verification on the account).
+- **Microsoft 365**: password sign-in for mail apps is often turned off; the IT admin can allow IMAP and
+  "Authenticated SMTP" for the mailbox, or use the admin keys below for all mailboxes.
+- **Zoho**: turn on IMAP access in Zoho Mail settings.
+- Passwords are stored encrypted (AES-256-GCM). The key is in `/data/mail.key`, made on first start; keep it with the
+  backups, or set `MAIL_SECRET` yourself. If the key is lost, mailboxes have to be connected again.
+- The server needs outbound access to the mail servers (ports 993 and 465 or 587).
+
+### Outlook mail (Microsoft 365 admin keys)
 1. In Microsoft Entra ID (Azure), register an app with the application permissions **Mail.Read** and **Mail.Send**
    and grant admin consent. Limit it to the company mailboxes with an application access policy.
 2. Set `MS_TENANT_ID`, `MS_CLIENT_ID` and `MS_CLIENT_SECRET`.
@@ -128,6 +142,12 @@ client writes. Settings are in **Follow-up Agent → Settings** (main login and 
 Leave `WA_TOKEN` empty to use the company phone itself: **AI Automation → WhatsApp → Link WhatsApp**, then on the phone
 WhatsApp → Linked devices → Link a device → scan the QR (main login or Marketing Head). The phone stays the main device;
 the link is saved in `/data/wa-auth` and reconnects after restarts. The server needs outbound access to `web.whatsapp.com`.
+- **Anti-ban** (same as the GK AutoHerb, O3 and GOC gateways): Baileys 7 with `baileys-antiban` (warm-up of a new
+  number over 3 days, rate limiter, ban-risk score with auto-pause of campaigns, ban recovery, WhatsApp's "reachout
+  timelock", delivery tracking), reconnects that wait longer each time (5 s → 5 min), warnings for disconnect storms,
+  repeated QR re-links and restart loops, "typing…" before each message, a check that the number is on WhatsApp, and
+  no campaign messages between 9 pm and 9 am. The ban risk and connection health show on the WhatsApp tab; at high risk
+  campaigns pause by themselves and the owners are told. State is kept in `/data/wa-antiban.json` and `/data/wa-health.json`.
 - **Reply bot** (`wabot.js`): replies only to clients and real leads, silent for friends and family, quiet for the rest
   of the day once someone types in that chat on the phone. Switch and "Never reply to" list on the same page.
 - **Limits** (`wagateway.js`): replies 1.2–2.5 s apart, max 40 a day per number; marketing 3 min apart per number,
