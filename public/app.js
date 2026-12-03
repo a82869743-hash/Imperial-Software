@@ -272,7 +272,7 @@ async function flush() {
   let changed = false;
   try {
     for (const k of SHARED) {
-      if (!(k in S)) continue;
+      if (!(k in S) || k === 'learn') continue; // lesson progress is saved by the server (Mark as done)
       if (k === 'workorders') S.workorders.forEach(w => { w.productName = prod(w.productId).name; w.stageNames = flowOf(w).map(x => x.name); });
       const j = JSON.stringify(S[k]);
       if (j === SYNCED[k]) continue;

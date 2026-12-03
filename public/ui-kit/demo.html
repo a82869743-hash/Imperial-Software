@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>UI Kit — demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/tokens.css" />
+<link rel="stylesheet" href="css/kit.css" />
+<style>
+  .demo-section-title { margin: 1rem 0 -1rem; }
+  .demo-swatches { display: flex; flex-wrap: wrap; gap: .75rem; }
+  .demo-swatch { width: 120px; border-radius: var(--ui-r-md); overflow: hidden; box-shadow: var(--ui-shadow-card); background: #fff; font-size: 11px; }
+  .demo-swatch div { height: 48px; }
+  .demo-swatch p { margin: 0; padding: 6px 8px; font-family: var(--ui-font-mono); }
+</style>
+</head>
+<body class="ui-body">
+<div class="ui-shell">
+
+  <!-- ═══ Sidebar ═══ -->
+  <aside class="ui-sidebar" id="sidebar">
+    <div class="ui-sidebar__brand">
+      <div class="ui-sidebar__logo">Y</div>
+      <div>
+        <p class="ui-sidebar__name">Your Company</p>
+        <p class="ui-sidebar__sub">Operations</p>
+        <p class="ui-sidebar__tag">Head office</p>
+      </div>
+    </div>
+    <nav class="ui-sidebar__nav">
+      <div>
+        <p class="ui-sidebar__group">Overview</p>
+        <a class="ui-nav-link is-active" href="#dashboard"><span class="ui-icon">dashboard</span>Dashboard</a>
+        <a class="ui-nav-link" href="#tasks"><span class="ui-icon">task_alt</span>My tasks<span class="ui-nav-link__count">3</span></a>
+      </div>
+      <div>
+        <p class="ui-sidebar__group">Work</p>
+        <a class="ui-nav-link" href="#list"><span class="ui-icon">receipt_long</span>Orders</a>
+        <a class="ui-nav-link" href="#record"><span class="ui-icon">inventory_2</span>Stock</a>
+        <a class="ui-nav-link" href="#form"><span class="ui-icon">group</span>Customers</a>
+      </div>
+      <div>
+        <p class="ui-sidebar__group">Admin</p>
+        <a class="ui-nav-link" href="#settings"><span class="ui-icon">settings</span>Settings</a>
+        <a class="ui-nav-link" href="#login"><span class="ui-icon">login</span>Login screen</a>
+      </div>
+    </nav>
+    <div class="ui-sidebar__cta"><button class="ui-btn" style="color:#fff" onclick="openModal()"><span class="ui-icon">add_circle</span>New order</button></div>
+    <div class="ui-sidebar__user">
+      <div class="ui-sidebar__avatar">A</div>
+      <div style="min-width:0"><p class="ui-sidebar__user-name">Admin User</p><p class="ui-sidebar__user-role">Super admin</p></div>
+      <button class="ui-sidebar__icon-btn" title="Log out"><span class="ui-icon" style="font-size:18px">logout</span></button>
+    </div>
+  </aside>
+  <div class="ui-sidebar-backdrop" id="backdrop" onclick="toggleMenu(false)"></div>
+
+  <div class="ui-main">
+    <!-- ═══ Top bar ═══ -->
+    <header class="ui-topbar">
+      <div class="ui-topbar__left">
+        <button class="ui-icon-btn ui-menu-btn" title="Menu" onclick="toggleMenu(true)"><span class="ui-icon">menu</span></button>
+        <form class="ui-search" role="search" onsubmit="event.preventDefault(); toast('Searching…','info')">
+          <span class="ui-icon">search</span><input placeholder="Search order no. / customer / item" />
+        </form>
+      </div>
+      <div class="ui-topbar__right">
+        <span class="ui-date-pill"><span class="ui-icon">calendar_today</span><span id="today"></span></span>
+        <div style="position:relative">
+          <button class="ui-icon-btn" title="Notifications" onclick="document.getElementById('pop').hidden=!document.getElementById('pop').hidden"><span class="ui-icon">notifications</span><span class="ui-icon-btn__dot">2</span></button>
+          <div class="ui-popover" id="pop" hidden>
+            <div class="ui-popover__head">Notifications <span class="ui-badge ui-badge--blue ui-badge--sm">2 new</span></div>
+            <div class="ui-list">
+              <a class="ui-list-item" href="#"><span class="ui-dot ui-dot--red"></span><span class="ui-list-item__main"><span class="ui-list-item__top"><span class="ui-list-item__title">Order 1042 is late</span><span class="ui-list-item__meta">2 h</span></span><span class="ui-list-item__text">Promised 02 Dec, not dispatched yet.</span></span></a>
+              <a class="ui-list-item" href="#"><span class="ui-dot ui-dot--green"></span><span class="ui-list-item__main"><span class="ui-list-item__top"><span class="ui-list-item__title">Payment received</span><span class="ui-list-item__meta">5 h</span></span><span class="ui-list-item__text">₹1,25,000 from Sharma Traders.</span></span></a>
+            </div>
+          </div>
+        </div>
+        <button class="ui-icon-btn ui-icon-btn--danger" title="Log out"><span class="ui-icon">logout</span></button>
+      </div>
+    </header>
+
+    <main class="ui-content">
+
+      <!-- ═══ DASHBOARD ═══ -->
+      <div class="ui-page-header" id="dashboard">
+        <div>
+          <p class="ui-eyebrow">Overview</p>
+          <h1 class="ui-page-header__title">Good morning, Admin</h1>
+          <p class="ui-page-header__sub">What needs you today, across all branches.</p>
+        </div>
+        <div class="ui-page-header__actions">
+          <button class="ui-btn ui-btn--secondary"><span class="ui-icon">download</span>Export</button>
+          <button class="ui-btn ui-btn--primary" onclick="openModal()"><span class="ui-icon">add</span>New order</button>
+        </div>
+      </div>
+
+      <div class="ui-banner"><span class="ui-icon">wifi_off</span>Connection lost — changes will save when it comes back.<span class="ui-spacer"></span><button class="ui-btn ui-btn--sm ui-btn--secondary">Retry</button></div>
+
+      <section class="ui-kpis ui-stagger">
+        <div class="ui-kpi"><div><p class="ui-kpi__label">Open orders</p><p class="ui-kpi__value">42</p></div><div class="ui-kpi__icon"><span class="ui-icon">pending_actions</span></div></div>
+        <div class="ui-kpi ui-kpi--amber"><div><p class="ui-kpi__label">Due this week</p><p class="ui-kpi__value">08</p></div><div class="ui-kpi__icon"><span class="ui-icon">schedule</span></div></div>
+        <div class="ui-kpi ui-kpi--hero"><div><p class="ui-kpi__label">Value still to deliver</p><p class="ui-kpi__value">₹48.6 L</p><p class="ui-kpi__note">+12% vs last month</p></div></div>
+        <div class="ui-kpi ui-kpi--white"><div><p class="ui-kpi__label">Delivered this month</p><p class="ui-kpi__value">126</p></div><div class="ui-kpi__icon"><span class="ui-icon">local_shipping</span></div></div>
+      </section>
+
+      <div class="ui-grid">
+        <section class="ui-card ui-col-8">
+          <div class="ui-card__head">
+            <div><h3 class="ui-card__title">Latest orders</h3><p class="ui-card__sub">Newest first, with how much is delivered</p></div>
+            <a class="ui-card__more" href="#list">View all <span class="ui-icon">arrow_forward</span></a>
+          </div>
+          <div class="ui-table-wrap">
+            <table class="ui-table" style="min-width:680px">
+              <thead><tr><th>Order no.</th><th>Customer</th><th>Delivered</th><th>Status</th><th>Due</th></tr></thead>
+              <tbody>
+                <tr class="is-clickable"><td><span class="ui-table__id">ORD-1042</span></td><td><p class="ui-table__main">Sharma Traders</p><span class="ui-chip">PO/24-25/118</span></td><td><div class="ui-progress ui-progress--amber"><span style="--value:40%"></span></div><p class="ui-progress__text">40/100 pcs</p></td><td><span class="ui-badge ui-badge--sm ui-badge--red">Late</span></td><td><span class="ui-mono" style="font-size:10px;color:#DC2626;font-weight:700">02 DEC 2026</span></td></tr>
+                <tr class="is-clickable"><td><span class="ui-table__id">ORD-1041</span></td><td><p class="ui-table__main">Patel Engineering</p><span class="ui-chip">4500018822</span></td><td><div class="ui-progress"><span style="--value:2%"></span></div><p class="ui-progress__text">0/250 pcs</p></td><td><span class="ui-badge ui-badge--sm ui-badge--blue ui-badge--pulse">In progress</span></td><td><span class="ui-mono" style="font-size:10px;color:var(--ui-text-3)">12 DEC 2026</span></td></tr>
+                <tr class="is-clickable"><td><span class="ui-table__id">ORD-1040</span></td><td><p class="ui-table__main">Gupta &amp; Sons</p><span class="ui-chip">GS-77</span></td><td><div class="ui-progress ui-progress--green"><span style="--value:100%"></span></div><p class="ui-progress__text">60/60 pcs</p></td><td><span class="ui-badge ui-badge--sm ui-badge--emerald">Delivered</span></td><td><span class="ui-mono" style="font-size:10px;color:var(--ui-text-3)">30 NOV 2026</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="ui-card ui-col-4">
+          <div class="ui-card__head"><div><h3 class="ui-card__title">Needs attention</h3><p class="ui-card__sub">Late or due within 7 days</p></div></div>
+          <div class="ui-list">
+            <a class="ui-list-item" href="#record"><span class="ui-dot ui-dot--red"></span><span class="ui-list-item__main"><span class="ui-list-item__top"><span class="ui-list-item__title">ORD-1042 · line 2</span><span class="ui-list-item__meta" style="color:#DC2626">02 Dec</span></span><span class="ui-list-item__text">60 pcs pending · Sharma Traders</span></span></a>
+            <a class="ui-list-item" href="#record"><span class="ui-dot ui-dot--amber"></span><span class="ui-list-item__main"><span class="ui-list-item__top"><span class="ui-list-item__title">ORD-1038 · line 1</span><span class="ui-list-item__meta" style="color:#D97706">06 Dec</span></span><span class="ui-list-item__text">20 pcs pending · Mehta Industries</span></span></a>
+            <a class="ui-list-item" href="#record"><span class="ui-dot ui-dot--amber"></span><span class="ui-list-item__main"><span class="ui-list-item__top"><span class="ui-list-item__title">ORD-1036 · line 4</span><span class="ui-list-item__meta" style="color:#D97706">08 Dec</span></span><span class="ui-list-item__text">5 pcs pending · Rao Pumps</span></span></a>
+          </div>
+          <div class="ui-card__foot"><a class="ui-card__more" href="#list">See all 8 →</a></div>
+        </section>
+      </div>
+
+      <!-- ═══ LIST PAGE ═══ -->
+      <div class="ui-page-header" id="list" style="margin-top:2rem">
+        <div><p class="ui-eyebrow">Work</p><h1 class="ui-page-header__title">Orders</h1><p class="ui-page-header__sub">Every order, newest first. Click a row to open it.</p></div>
+        <div class="ui-page-header__actions"><button class="ui-btn ui-btn--primary" onclick="openModal()"><span class="ui-icon">add</span>New order</button></div>
+      </div>
+      <div class="ui-tabs" role="tablist">
+        <button class="ui-tab is-active">All <span class="ui-tab__count">42</span></button>
+        <button class="ui-tab">Open <span class="ui-tab__count">30</span></button>
+        <button class="ui-tab">Late <span class="ui-tab__count">4</span></button>
+        <button class="ui-tab">Delivered</button>
+      </div>
+      <section class="ui-card">
+        <div class="ui-filters">
+          <div class="ui-field"><label class="ui-label">Customer</label><select class="ui-select"><option>All customers</option></select></div>
+          <div class="ui-field"><label class="ui-label">From</label><input class="ui-input" type="date" /></div>
+          <div class="ui-field"><label class="ui-label">To</label><input class="ui-input" type="date" /></div>
+          <button class="ui-btn ui-btn--ghost ui-btn--sm">Clear</button>
+        </div>
+        <div class="ui-table-wrap">
+          <table class="ui-table" style="min-width:760px">
+            <thead><tr><th>Order no.</th><th>Customer</th><th>Item</th><th class="ui-num">Qty</th><th class="ui-num">Value</th><th>Status</th><th>Light</th></tr></thead>
+            <tbody>
+              <tr class="is-clickable"><td><span class="ui-table__id">ORD-1042</span></td><td>Sharma Traders</td><td class="ui-wrap">Stainless steel elbow 90°, 2" SCH 40, with test certificate</td><td class="ui-num">100</td><td class="ui-num">₹1,25,000</td><td><span class="ui-badge ui-badge--sm ui-badge--red">Late</span></td><td><span class="ui-light ui-light--sm" data-on="red"><i></i><i></i><i></i></span></td></tr>
+              <tr class="is-clickable"><td><span class="ui-table__id">ORD-1041</span></td><td>Patel Engineering</td><td class="ui-wrap">Reducer 3" × 2"</td><td class="ui-num">250</td><td class="ui-num">₹3,40,500</td><td><span class="ui-badge ui-badge--sm ui-badge--amber">Waiting stock</span></td><td><span class="ui-light ui-light--sm" data-on="yellow"><i></i><i></i><i></i></span></td></tr>
+              <tr class="is-clickable"><td><span class="ui-table__id">ORD-1040</span></td><td>Gupta &amp; Sons</td><td class="ui-wrap">Tee equal 1"</td><td class="ui-num">60</td><td class="ui-num">₹42,000</td><td><span class="ui-badge ui-badge--sm ui-badge--emerald">Delivered</span></td><td><span class="ui-light ui-light--sm" data-on="green"><i></i><i></i><i></i></span></td></tr>
+              <tr><td colspan="7" style="padding:0"><div class="ui-skeleton ui-skeleton--row" style="margin:8px 16px;border-radius:8px"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="ui-pager"><span>Showing 1–3 of 42</span><span class="ui-row"><button class="ui-btn ui-btn--secondary ui-btn--sm" disabled>Previous</button><button class="ui-btn ui-btn--secondary ui-btn--sm">Next</button></span></div>
+      </section>
+
+      <section class="ui-card">
+        <div class="ui-empty">
+          <span class="ui-icon">receipt_long</span>
+          <p class="ui-empty__title">No orders yet</p>
+          <p class="ui-empty__text">Orders you add, or import from Excel, show here.</p>
+          <button class="ui-btn ui-btn--secondary"><span class="ui-icon">upload_file</span>Import from Excel</button>
+        </div>
+      </section>
+
+      <!-- ═══ RECORD PAGE ═══ -->
+      <div id="record" style="margin-top:2rem">
+        <div class="ui-crumbs"><a href="#list">Orders</a><span class="ui-icon">chevron_right</span>ORD-1042</div>
+      </div>
+      <div class="ui-page-header">
+        <div><p class="ui-eyebrow">Order</p><h1 class="ui-page-header__title">ORD-1042 <span class="ui-badge ui-badge--red" style="vertical-align:middle">Late</span></h1><p class="ui-page-header__sub">Sharma Traders · PO/24-25/118 · placed 18 Nov 2026</p></div>
+        <div class="ui-page-header__actions">
+          <button class="ui-btn ui-btn--danger-soft" onclick="document.getElementById('confirm').hidden=false"><span class="ui-icon">delete</span>Delete</button>
+          <button class="ui-btn ui-btn--secondary"><span class="ui-icon">print</span>Print</button>
+          <button class="ui-btn ui-btn--primary" onclick="toast('Marked as dispatched')"><span class="ui-icon">local_shipping</span>Mark dispatched</button>
+        </div>
+      </div>
+      <section class="ui-card"><div class="ui-card__body">
+        <dl class="ui-dl">
+          <div><dt>Customer</dt><dd>Sharma Traders</dd></div>
+          <div><dt>Customer PO</dt><dd class="ui-mono">PO/24-25/118</dd></div>
+          <div><dt>Promised</dt><dd>02 Dec 2026</dd></div>
+          <div><dt>Value</dt><dd>₹1,25,000</dd></div>
+          <div><dt>Payment</dt><dd><span class="ui-badge ui-badge--sm ui-badge--amber">Due in 30 days</span></dd></div>
+        </dl>
+      </div></section>
+      <section class="ui-card"><div class="ui-card__body">
+        <div class="ui-steps">
+          <div class="ui-step is-done"><span class="ui-step__circle"><span class="ui-icon" style="font-size:18px">check</span></span>Received</div>
+          <div class="ui-step is-done"><span class="ui-step__circle"><span class="ui-icon" style="font-size:18px">check</span></span>Approved</div>
+          <div class="ui-step is-current"><span class="ui-step__circle">3</span>In production</div>
+          <div class="ui-step"><span class="ui-step__circle">4</span>Dispatched</div>
+          <div class="ui-step"><span class="ui-step__circle">5</span>Invoiced</div>
+        </div>
+      </div></section>
+      <div class="ui-grid">
+        <section class="ui-card ui-col-6"><div class="ui-card__head"><h3 class="ui-card__title">History</h3></div><div class="ui-card__body">
+          <ul class="ui-timeline">
+            <li><time>18 Nov 2026 · 10:42</time>Order received by email from Sharma Traders</li>
+            <li><time>18 Nov 2026 · 11:05</time>Approved by Admin User</li>
+            <li><time>21 Nov 2026 · 09:30</time>Production started at the plant</li>
+          </ul>
+        </div></section>
+        <section class="ui-card ui-col-6"><div class="ui-card__head"><h3 class="ui-card__title">Messages</h3></div><div class="ui-card__body ui-stack">
+          <div class="ui-alert ui-alert--error"><span class="ui-icon">error</span><span>Could not send the invoice: the customer has no email. Add one in Customers.</span></div>
+          <div class="ui-alert ui-alert--warning"><span class="ui-icon">warning</span><span>Stock for line 2 is 20 pcs short.</span></div>
+          <div class="ui-alert ui-alert--success"><span class="ui-icon">check_circle</span><span>Test certificate attached.</span></div>
+          <div class="ui-alert ui-alert--info"><span class="ui-icon">info</span><span>The customer is usually paid on the 5th.</span></div>
+        </div></section>
+      </div>
+
+      <!-- ═══ FORM ═══ -->
+      <div class="ui-page-header" id="form" style="margin-top:2rem">
+        <div><p class="ui-eyebrow">Customers</p><h1 class="ui-page-header__title">Add customer</h1><p class="ui-page-header__sub">Only name and phone are needed; the rest can come later.</p></div>
+      </div>
+      <section class="ui-card"><div class="ui-card__body">
+        <form class="ui-stack" onsubmit="event.preventDefault(); toast('Customer saved')">
+          <div class="ui-alert ui-alert--error"><span class="ui-icon">error</span><span>Check the 1 field marked in red.</span></div>
+          <div class="ui-form-grid">
+            <div class="ui-field"><label class="ui-label" for="f1">Company name <span class="ui-req">*</span></label><input id="f1" class="ui-input" value="Sharma Traders" /></div>
+            <div class="ui-field"><label class="ui-label" for="f2">Phone <span class="ui-req">*</span></label><input id="f2" class="ui-input ui-input--mono" placeholder="98XXXXXXXX" /></div>
+            <div class="ui-field"><label class="ui-label" for="f3">GST number</label><input id="f3" class="ui-input ui-input--mono is-invalid" value="27AAACS12" /><p class="ui-error-text">A GST number has 15 letters and digits.</p></div>
+            <div class="ui-field"><label class="ui-label" for="f4">City</label><select id="f4" class="ui-select"><option>Mumbai</option><option>Pune</option></select></div>
+            <div class="ui-field ui-span-2"><label class="ui-label" for="f5">Notes</label><textarea id="f5" class="ui-textarea" placeholder="Anything the team should know"></textarea><p class="ui-hint">Only people in the office see this.</p></div>
+            <label class="ui-check ui-span-2"><input type="checkbox" checked /> Send order updates on WhatsApp</label>
+          </div>
+          <div class="ui-form-actions"><button type="button" class="ui-btn ui-btn--ghost">Cancel</button><button class="ui-btn ui-btn--primary"><span class="ui-icon">save</span>Save customer</button><button type="button" class="ui-btn ui-btn--primary" disabled><span class="ui-spinner"></span>Saving…</button></div>
+        </form>
+      </div></section>
+
+      <!-- ═══ SETTINGS ═══ -->
+      <div class="ui-page-header" id="settings" style="margin-top:2rem">
+        <div><p class="ui-eyebrow">Admin</p><h1 class="ui-page-header__title">Settings</h1><p class="ui-page-header__sub">One card per area.</p></div>
+      </div>
+      <div class="ui-grid">
+        <section class="ui-card ui-col-6"><div class="ui-card__body ui-stack">
+          <h3 class="ui-card__title ui-row"><span class="ui-dot ui-dot--green"></span>Email</h3>
+          <p class="ui-muted" style="margin:0">orders@yourcompany.com is connected. New mail is read every minute.</p>
+          <div class="ui-row"><button class="ui-btn ui-btn--secondary ui-btn--sm">Change</button><button class="ui-btn ui-btn--danger-soft ui-btn--sm">Disconnect</button></div>
+          <details class="ui-hint"><summary style="font-weight:700;cursor:pointer">How it works</summary><p>Help steps go inside a details box so the card stays short.</p></details>
+        </div></section>
+        <section class="ui-card ui-col-6"><div class="ui-card__body ui-stack">
+          <h3 class="ui-card__title ui-row"><span class="ui-dot"></span>Notifications</h3>
+          <label class="ui-row" style="justify-content:space-between"><span>Email me when an order is late</span><input type="checkbox" class="ui-switch" checked /></label>
+          <label class="ui-row" style="justify-content:space-between"><span>Daily summary at 9 am</span><input type="checkbox" class="ui-switch" /></label>
+        </div></section>
+      </div>
+
+      <!-- ═══ BRAND / TOKENS ═══ -->
+      <section class="ui-card" style="margin-top:2rem"><div class="ui-card__head"><div><h3 class="ui-card__title">Colours and type</h3><p class="ui-card__sub">Change the brand block in css/tokens.css. Try one:</p></div>
+        <div class="ui-row">
+          <button class="ui-btn ui-btn--sm ui-btn--secondary" onclick="brand('#1E3A8A','#2563EB','#EBF0FF','#0F1D3D')">Navy</button>
+          <button class="ui-btn ui-btn--sm ui-btn--secondary" onclick="brand('#065F46','#059669','#E7F7EF','#022C22')">Green</button>
+          <button class="ui-btn ui-btn--sm ui-btn--secondary" onclick="brand('#7F1D1D','#B91C1C','#FDECEC','#3B0A0A')">Maroon</button>
+          <button class="ui-btn ui-btn--sm ui-btn--secondary" onclick="brand('#312E81','#4F46E5','#EEEDFF','#1A1745')">Indigo</button>
+        </div></div>
+        <div class="ui-card__body ui-stack">
+          <div class="demo-swatches">
+            <div class="demo-swatch"><div style="background:var(--ui-brand)"></div><p>--ui-brand</p></div>
+            <div class="demo-swatch"><div style="background:var(--ui-brand-bright)"></div><p>--ui-brand-bright</p></div>
+            <div class="demo-swatch"><div style="background:var(--ui-brand-soft)"></div><p>--ui-brand-soft</p></div>
+            <div class="demo-swatch"><div style="background:var(--ui-brand-deep)"></div><p>--ui-brand-deep</p></div>
+            <div class="demo-swatch"><div style="background:var(--ui-accent)"></div><p>--ui-accent</p></div>
+            <div class="demo-swatch"><div style="background:var(--ui-bg)"></div><p>--ui-bg</p></div>
+          </div>
+          <div class="ui-row">
+            <span class="ui-badge ui-badge--gray">Not started</span><span class="ui-badge ui-badge--blue">In progress</span><span class="ui-badge ui-badge--amber">Needs a look</span>
+            <span class="ui-badge ui-badge--orange">Waiting</span><span class="ui-badge ui-badge--emerald">Done</span><span class="ui-badge ui-badge--red">Late</span>
+            <span class="ui-badge ui-badge--violet">Quoted</span><span class="ui-badge ui-badge--cyan">Delivered</span><span class="ui-badge ui-badge--indigo">Invoiced</span>
+          </div>
+          <div class="ui-row">
+            <button class="ui-btn ui-btn--primary">Primary</button><button class="ui-btn ui-btn--secondary">Secondary</button><button class="ui-btn ui-btn--ghost">Ghost</button>
+            <button class="ui-btn ui-btn--success">Approve</button><button class="ui-btn ui-btn--danger">Delete</button><button class="ui-btn ui-btn--danger-soft">Remove</button>
+            <button class="ui-btn ui-btn--primary ui-btn--sm">Small</button>
+          </div>
+          <p style="margin:0"><span class="ui-head" style="font-size:30px;font-weight:800">Manrope 800 for titles</span> · Inter for text · <span class="ui-mono">JetBrains Mono for ORD-1042, 02 Dec, 120 pcs</span></p>
+        </div>
+      </section>
+
+      <!-- ═══ LOGIN (shown inside a frame) ═══ -->
+      <div class="ui-page-header" id="login" style="margin-top:2rem"><div><p class="ui-eyebrow">Screens</p><h1 class="ui-page-header__title">Login</h1></div></div>
+      <section class="ui-card" style="height:620px">
+        <div class="ui-auth" style="min-height:100%">
+          <div class="ui-auth__brand" style="width:420px">
+            <span class="ui-icon ui-auth__watermark">dashboard</span>
+            <div class="ui-auth__logo" style="font:800 28px var(--ui-font-head);color:var(--ui-brand)">Your Company</div>
+            <div>
+              <p class="ui-sidebar__group" style="padding:0">Operations software</p>
+              <h2 class="ui-auth__headline">Orders, stock and delivery.<br />All branches, together.</h2>
+              <div class="ui-auth__pills"><span>Head office</span><span>Plant</span></div>
+            </div>
+            <p class="ui-sidebar__group" style="padding:0;margin:0">ISO 9001 certified</p>
+          </div>
+          <div class="ui-auth__form">
+            <div class="ui-auth__card">
+              <h1>Sign in</h1><p>Use the username your admin gave you.</p>
+              <form class="ui-stack" onsubmit="event.preventDefault()">
+                <div class="ui-field"><label class="ui-label">Username</label><input class="ui-input" placeholder="e.g. ravi" /></div>
+                <div class="ui-field"><label class="ui-label">Password</label><input class="ui-input" type="password" /></div>
+                <button class="ui-btn ui-btn--primary ui-btn--block">Sign in</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- ═══ Modal ═══ -->
+<div class="ui-modal-backdrop" id="modal" hidden onmousedown="if(event.target===this)this.hidden=true">
+  <div class="ui-modal" role="dialog" aria-modal="true" aria-label="New order">
+    <div class="ui-modal__head"><h2 class="ui-modal__title">New order</h2><button class="ui-modal__close" title="Close" onclick="document.getElementById('modal').hidden=true"><span class="ui-icon" style="font-size:18px">close</span></button></div>
+    <form class="ui-stack" onsubmit="event.preventDefault(); document.getElementById('modal').hidden=true; toast('Order ORD-1043 saved')">
+      <div class="ui-field"><label class="ui-label">Customer <span class="ui-req">*</span></label><select class="ui-select"><option>Sharma Traders</option></select></div>
+      <div class="ui-form-grid">
+        <div class="ui-field"><label class="ui-label">Customer PO no.</label><input class="ui-input ui-input--mono" /></div>
+        <div class="ui-field"><label class="ui-label">Promised date</label><input class="ui-input" type="date" /></div>
+      </div>
+      <div class="ui-form-actions"><button type="button" class="ui-btn ui-btn--ghost" onclick="document.getElementById('modal').hidden=true">Cancel</button><button class="ui-btn ui-btn--primary">Save order</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- ═══ Confirm ═══ -->
+<div class="ui-modal-backdrop" id="confirm" hidden>
+  <div class="ui-modal ui-modal--narrow" role="alertdialog" aria-modal="true" aria-label="Delete order">
+    <div class="ui-modal__head"><h2 class="ui-modal__title">Delete ORD-1042?</h2></div>
+    <p class="ui-muted" style="margin-top:0">The order and its 3 lines are deleted. This cannot be undone.</p>
+    <div class="ui-form-actions"><button class="ui-btn ui-btn--ghost" onclick="document.getElementById('confirm').hidden=true">Cancel</button><button class="ui-btn ui-btn--danger" onclick="document.getElementById('confirm').hidden=true; toast('Could not delete: the order has a dispatch','error')">Yes, delete</button></div>
+  </div>
+</div>
+
+<div class="ui-toasts" id="toasts" aria-live="polite"></div>
+
+<script>
+  document.getElementById('today').textContent = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  function openModal() { document.getElementById('modal').hidden = false; }
+  function toggleMenu(open) { document.getElementById('sidebar').classList.toggle('is-open', open); document.getElementById('backdrop').classList.toggle('is-open', open); }
+  function toast(msg, type = 'success') {
+    const icons = { success: 'check_circle', error: 'error', info: 'info', warning: 'warning' };
+    const t = document.createElement('div');
+    t.className = `ui-toast ui-toast--${type}`;
+    t.innerHTML = `<span class="ui-icon">${icons[type]}</span>`;
+    t.append(msg);
+    document.getElementById('toasts').append(t);
+    setTimeout(() => { t.classList.add('is-leaving'); setTimeout(() => t.remove(), 250); }, 3500);
+  }
+  function brand(main, bright, soft, deep) {
+    const s = document.documentElement.style;
+    s.setProperty('--ui-brand', main); s.setProperty('--ui-brand-bright', bright); s.setProperty('--ui-brand-soft', soft); s.setProperty('--ui-brand-deep', deep);
+  }
+  document.querySelectorAll('.ui-nav-link').forEach((a) => a.addEventListener('click', () => {
+    document.querySelectorAll('.ui-nav-link').forEach((x) => x.classList.remove('is-active')); a.classList.add('is-active'); toggleMenu(false);
+  }));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.ui-modal-backdrop').forEach((m) => (m.hidden = true)); });
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+/* UI Kit — Tailwind 4 theme. In your main CSS:
+ *   @import "tailwindcss";
+ *   @import "../ui-kit/css/tokens.css";
+ *   @import "../ui-kit/css/kit.css";
+ *   @import "../ui-kit/tailwind/theme.css";
+ */
+@theme inline {
+  --color-brand: var(--ui-brand);
+  --color-brand-bright: var(--ui-brand-bright);
+  --color-brand-soft: var(--ui-brand-soft);
+  --color-brand-deep: var(--ui-brand-deep);
+  --color-accent: var(--ui-accent);
+  --color-page: var(--ui-bg);
+  --color-surface: var(--ui-surface);
+  --color-surface-card: var(--ui-card);
+  --color-surface-hover: var(--ui-hover);
+  --color-ink: var(--ui-text);
+  --color-ink-2: var(--ui-text-2);
+  --color-ink-3: var(--ui-text-3);
+  --color-success: var(--ui-success);
+  --color-warning: var(--ui-warning);
+  --color-error: var(--ui-error);
+  --color-info: var(--ui-info);
+  --font-headline: var(--ui-font-head);
+  --font-body: var(--ui-font-body);
+  --font-mono: var(--ui-font-mono);
+  --shadow-card: var(--ui-shadow-card);
+  --shadow-card-hover: var(--ui-shadow-card-hover);
+  --shadow-button: var(--ui-shadow-button);
+  --shadow-modal: var(--ui-shadow-modal);
+}

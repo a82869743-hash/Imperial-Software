@@ -1,0 +1,64 @@
+/*
+ * UI Kit — design tokens (light theme only, no dark mode).
+ * Re-brand a project by changing the BRAND block only; everything else follows.
+ */
+:root {
+  /* ─── BRAND (change these 6 for a new product) ─── */
+  /* Imperial logo: deep navy globe (#0A2B5B), darkest ocean (#011429), ocean highlight (#1E4D7F) */
+  --ui-brand: #0B2E5E;          /* main colour: buttons, active nav, links */
+  --ui-brand-bright: #1F5FA8;   /* end of the button gradient, hover */
+  --ui-brand-soft: #E8EFF8;     /* tinted backgrounds, hover rows */
+  --ui-brand-deep: #021630;     /* top of the sidebar gradient */
+  --ui-accent: #2E7CC6;         /* one call-to-action per screen (sidebar CTA) */
+  --ui-accent-bright: #5AA6E6;
+
+  /* ─── Surfaces ─── */
+  --ui-bg: #F0F4F8;             /* page background behind cards */
+  --ui-surface: #F8FAFC;        /* inputs, table heads, quiet panels */
+  --ui-card: #FFFFFF;
+  --ui-hover: #F1F5F9;
+  --ui-muted-bg: #E2E8F0;
+  --ui-border: #E5E7EB;
+  --ui-border-soft: #F3F4F6;
+
+  /* ─── Text ─── */
+  --ui-text: #0F172A;           /* headings, values */
+  --ui-text-2: #64748B;         /* body, labels */
+  --ui-text-3: #94A3B8;         /* hints, placeholders, empty states */
+
+  /* ─── Meaning ─── */
+  --ui-success: #10B981; --ui-success-bg: #D1FAE5;
+  --ui-warning: #F59E0B; --ui-warning-bg: #FEF3C7;
+  --ui-error:   #EF4444; --ui-error-bg:   #FEE2E2;
+  --ui-info:    #3B82F6; --ui-info-bg:    #DBEAFE;
+
+  /* ─── Type ─── */
+  --ui-font-head: 'Manrope', system-ui, sans-serif;  /* titles, numbers on KPI cards */
+  --ui-font-body: 'Inter', system-ui, sans-serif;
+  --ui-font-mono: 'JetBrains Mono', ui-monospace, monospace; /* codes, dates, quantities */
+
+  /* ─── Shape ─── */
+  --ui-r-sm: 0.5rem;   /* chips, small buttons */
+  --ui-r-md: 0.75rem;  /* inputs, buttons, KPI boxes */
+  --ui-r-lg: 1rem;     /* cards */
+  --ui-r-xl: 1.5rem;   /* modals, auth card */
+  --ui-r-full: 999px;
+
+  /* ─── Depth ─── */
+  --ui-shadow-card: 0 4px 16px rgba(0,0,0,.04), 0 1px 3px rgba(0,0,0,.02);
+  --ui-shadow-card-hover: 0 12px 40px color-mix(in srgb, var(--ui-brand) 12%, transparent), 0 4px 12px rgba(0,0,0,.04);
+  --ui-shadow-button: 0 4px 14px color-mix(in srgb, var(--ui-brand) 25%, transparent);
+  --ui-shadow-button-hover: 0 6px 20px color-mix(in srgb, var(--ui-brand) 35%, transparent);
+  --ui-shadow-modal: 0 24px 48px rgba(0,0,0,.12);
+  --ui-shadow-hero: 0 20px 25px -5px color-mix(in srgb, var(--ui-brand) 20%, transparent);
+
+  /* ─── Layout ─── */
+  --ui-sidebar-w: 260px;
+  --ui-topbar-h: 72px;
+  --ui-gap: 1.5rem;
+
+  /* ─── Motion ─── */
+  --ui-ease: cubic-bezier(.25,.46,.45,.94);
+  --ui-fast: 150ms;
+  --ui-mid: 250ms;
+}
