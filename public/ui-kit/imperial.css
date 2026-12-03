@@ -172,6 +172,8 @@ a.card:hover, button.card:hover { box-shadow: var(--ui-shadow-card-hover); borde
 .ui-body input::placeholder, .ui-body textarea::placeholder { color: var(--ui-text-3); }
 .ui-body input:disabled, .ui-body select:disabled { background-color: var(--ui-hover); color: var(--ui-text-3); }
 .ui-body input[type=checkbox], .ui-body input[type=radio] { accent-color: var(--ui-brand); }
+/* search boxes that sit inside their own frame keep no border of their own */
+.ui-body .pal-in input, .ui-body .rec-search input { border: 0 !important; background-color: transparent !important; box-shadow: none !important; }
 .form { gap: 1rem 1.25rem; }
 .form label, .login label { font-size: 12px; font-weight: 700; color: var(--ui-text-2); gap: 6px; }
 .form label:not(:has(input[type=checkbox])):not(:has(input[type=radio])), .login label { text-transform: uppercase; letter-spacing: .08em; }
